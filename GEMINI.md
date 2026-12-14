@@ -15,7 +15,7 @@
 - Reduce cognitive load, beautify code
 - Modularize repeated logic into concise, single-purpose functions
 - Favor flat over nested structures
-- Consistently keep, document, update and consult the holistic overview mental image of the codebase. 
+- Consistently keep, document, update and consult the holistic overview mental image of the codebase.
 
 ## Keep track of paths
 
@@ -42,12 +42,12 @@ In each source file, maintain the up-to-date `this_file` record that shows the p
 # this_file: PATH_TO_CURRENT_FILE
 ```
 
-Work in rounds: 
+Work in rounds:
 
-- Create `PLAN.md` as a detailed flat plan with `[ ]` items. 
-- Identify the most important TODO items, and create `TODO.md` with `[ ]` items. 
-- Implement the changes. 
-- Update `PLAN.md` and `TODO.md` as you go. 
+- Create `PLAN.md` as a detailed flat plan with `[ ]` items.
+- Identify the most important TODO items, and create `TODO.md` with `[ ]` items.
+- Implement the changes.
+- Update `PLAN.md` and `TODO.md` as you go.
 - After each round of changes, update `CHANGELOG.md` with the changes.
 - Update `README.md` to reflect the changes.
 
@@ -61,14 +61,9 @@ When you’re finished, print "Wait, but" to go back, think & reflect, revise & 
 fd -e py -x autoflake {}; fd -e py -x pyupgrade --py311-plus {}; fd -e py -x ruff check --output-format=github --fix --unsafe-fixes {}; fd -e py -x ruff format --respect-gitignore --target-version py311 {}; python -m pytest;
 ```
 
-Be creative, diligent, critical, relentless & funny!
-START SPECIFICATION:
----
-description: Create overview documentation when analyzing unique business logic in video processing tools, particularly those focused on intelligent video overlay and synchronization with advanced frame alignment capabilities
-globs: *.py,*.md
-alwaysApply: false
----
+## Be creative, diligent, critical, relentless & funny! START SPECIFICATION:
 
+## description: Create overview documentation when analyzing unique business logic in video processing tools, particularly those focused on intelligent video overlay and synchronization with advanced frame alignment capabilities globs: *.py,*.md alwaysApply: false
 
 # main-overview
 
@@ -80,23 +75,26 @@ alwaysApply: false
 - Always provide a complete PLAN with REASONING based on evidence from code and logs before making changes.
 - Explain your OBSERVATIONS clearly, then provide REASONING to identify the exact issue. Add console logs when needed to gather more information.
 
-
 ## Core Business Components
 
 ### Frame Alignment Engine (Importance: 95)
+
 Handles the critical synchronization between foreground and background videos using:
 
 1. **Perceptual Frame Fingerprinting**
+
 - Creates unique fingerprints for video frames using multiple hash algorithms
-- Combines pHash, AverageHash, ColorMomentHash and MarrHildrethHash 
+- Combines pHash, AverageHash, ColorMomentHash and MarrHildrethHash
 - Enables ultra-fast frame comparison without pixel-level analysis
 
 2. **Spatial Alignment System**
+
 - Determines optimal x/y positioning of foreground video
 - Uses template matching with normalized cross-correlation
 - Handles automatic scaling when source sizes differ
 
-3. **Temporal Synchronization**  
+3. **Temporal Synchronization**
+
 - Implements Dynamic Time Warping for frame-perfect alignment
 - Creates monotonic mapping between foreground and background frames
 - Prevents temporal drift through adaptive keyframe density
@@ -104,16 +102,19 @@ Handles the critical synchronization between foreground and background videos us
 ### Video Composition Pipeline (Importance: 90)
 
 1. **Video Analysis Phase**
+
 - Extracts metadata from both video sources
 - Determines frame rates, durations, resolutions
 - Identifies available audio streams
 
-2. **Frame Matching Algorithm**  
+2. **Frame Matching Algorithm**
+
 - Maps every foreground frame to optimal background frame
 - Maintains foreground timing integrity
 - Dynamically adapts background video timing
 
 3. **Audio Integration System**
+
 - Prioritizes foreground audio when available
 - Ensures synchronized audio/video alignment
 - Handles fallback to background audio
@@ -121,11 +122,13 @@ Handles the critical synchronization between foreground and background videos us
 ### Operation Modes (Importance: 85)
 
 1. **Border Matching Mode**
+
 - Aligns content based on visible background edges
 - Uses configurable margin thickness
 - Optimizes edge detection for alignment
 
-2. **Smooth Blending Mode** 
+2. **Smooth Blending Mode**
+
 - Creates seamless visual transitions
 - Handles frame edge integration
 - Preserves content integrity during blending
@@ -133,6 +136,6 @@ Handles the critical synchronization between foreground and background videos us
 $END$
 END SPECIFICATION
 
-If you work with Python, use 'uv pip' instead of 'pip', and use 'uvx hatch test' instead of 'python -m pytest'. 
+If you work with Python, use 'uv pip' instead of 'pip', and use 'uvx hatch test' instead of 'python -m pytest'.
 
 When I say /report, you must: Read all `./TODO.md` and `./PLAN.md` files and analyze recent changes. Document all changes in `./CHANGELOG.md`. From `./TODO.md` and `./PLAN.md` remove things that are done. Make sure that `./PLAN.md` contains a detailed, clear plan that discusses specifics, while `./TODO.md` is its flat simplified itemized `- [ ]`-prefixed representation. When I say /work, you must work in iterations like so: Read all `./TODO.md` and `./PLAN.md` files and reflect. Work on the tasks. Think, contemplate, research, reflect, refine, revise. Be careful, curious, vigilant, energetic. Verify your changes. Think aloud. Consult, research, reflect. Then update `./PLAN.md` and `./TODO.md` with tasks that will lead to improving the work you’ve just done. Then '/report', and then iterate again.

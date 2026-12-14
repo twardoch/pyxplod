@@ -40,7 +40,7 @@ def write_extracted_file(
     common_elements: dict[str, set[str]] | None = None,
 ) -> None:
     """Write the extracted definition to a new file with necessary imports and module variables.
-    
+
     Args:
         output_path: Path to write the extracted file
         imports: List of import statements from original file
@@ -52,41 +52,41 @@ def write_extracted_file(
     if module_variables is None:
         module_variables = []
     if common_elements is None:
-        common_elements = {'imports': set(), 'constants': set(), 'variables': set()}
+        common_elements = {"imports": set(), "constants": set(), "variables": set()}
 
     # Analyze which names are actually used in the definition
     used_names = analyze_name_usage(definition)
 
     body = []
-    
+
     # If using common module, add import from it
     if use_common_module:
         # Check what we need from common module
         needed_from_common = set()
-        
+
         # Check for constants
-        for const_name in common_elements.get('constants', set()):
+        for const_name in common_elements.get("constants", set()):
             if const_name in used_names:
                 needed_from_common.add(const_name)
-        
+
         # Check for variables
-        for var_name in common_elements.get('variables', set()):
+        for var_name in common_elements.get("variables", set()):
             if var_name in used_names:
                 needed_from_common.add(var_name)
-        
+
         # Add common module import if we need anything from it
         if needed_from_common:
             # Create specific imports from common module
             common_import = ast.ImportFrom(
-                module='.common',
+                module=".common",
                 names=[ast.alias(name=name, asname=None) for name in sorted(needed_from_common)],
-                level=0
+                level=0,
             )
             body.append(common_import)
-            
+
             # Remove imported names from used_names so we don't duplicate imports
             used_names -= needed_from_common
-        
+
         # Also import all original imports from common if needed
         # Check if any imports are used
         imports_used = False
@@ -106,14 +106,10 @@ def write_extracted_file(
                         break
             if imports_used:
                 break
-        
+
         if imports_used:
             # Import * from common to get all imports
-            star_import = ast.ImportFrom(
-                module='.common',
-                names=[ast.alias(name='*', asname=None)],
-                level=0
-            )
+            star_import = ast.ImportFrom(module=".common", names=[ast.alias(name="*", asname=None)], level=0)
             body.insert(0, star_import)
             # Don't need individual imports anymore
             filtered_imports = []
@@ -149,7 +145,7 @@ def write_extracted_file(
     # Write to file with UTF-8 encoding
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(code, encoding="utf-8")
-    
+
     if use_common_module:
         logger.debug(f"Created file: {output_path} importing from common module")
     else:
@@ -171,7 +167,7 @@ def write_common_module(
     variables: list[tuple[ast.stmt, str]],
 ) -> None:
     """Write a common module containing shared imports, constants, and variables.
-    
+
     Args:
         output_path: Path to write the common.py file
         imports: List of import statements
@@ -180,40 +176,44 @@ def write_common_module(
     """
     # Collect all nodes in order: imports, then constants, then variables
     body = []
-    
+
     # Add file location comment
-    file_comment = ast.Expr(value=ast.Constant(value=f"# this_file: {output_path.relative_to(output_path.parent.parent)}"))
+    file_comment = ast.Expr(
+        value=ast.Constant(value=f"# this_file: {output_path.relative_to(output_path.parent.parent)}")
+    )
     body.append(file_comment)
-    
+
     # Add docstring
-    docstring = ast.Expr(value=ast.Constant(value="Common imports, constants, and variables shared across split modules."))
+    docstring = ast.Expr(
+        value=ast.Constant(value="Common imports, constants, and variables shared across split modules.")
+    )
     body.append(docstring)
-    
+
     # Add imports
     body.extend(imports)
-    
+
     # Add a blank line (as a comment) if we have imports
     if imports:
         body.append(ast.Expr(value=ast.Constant(value="")))
-    
+
     # Add constants
     body.extend(node for node, _ in constants)
-    
+
     # Add a blank line if we have constants and variables
     if constants and variables:
         body.append(ast.Expr(value=ast.Constant(value="")))
-    
+
     # Add variables
     body.extend(node for node, _ in variables)
-    
+
     # Create module
     module = ast.Module(body=body, type_ignores=[])
-    
+
     # Generate code
     code = ast.unparse(module)
-    
+
     # Clean up the code (remove expressions that are just strings)
-    lines = code.split('\n')
+    lines = code.split("\n")
     cleaned_lines = []
     for line in lines:
         # Skip lines that are just string expressions (our spacing hack)
@@ -227,13 +227,15 @@ def write_common_module(
             cleaned_lines.append('"""Common imports, constants, and variables shared across split modules."""')
         else:
             cleaned_lines.append(line)
-    
-    code = '\n'.join(cleaned_lines)
-    
+
+    code = "\n".join(cleaned_lines)
+
     # Write to file
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(code, encoding="utf-8")
-    logger.debug(f"Created common module: {output_path} with {len(imports)} imports, {len(constants)} constants, {len(variables)} variables")
+    logger.debug(
+        f"Created common module: {output_path} with {len(imports)} imports, {len(constants)} constants, {len(variables)} variables"
+    )
 
 
 def validate_paths(input_path: Path, output_path: Path) -> bool:

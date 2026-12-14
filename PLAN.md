@@ -1,15 +1,18 @@
 # PLAN.md
+
 # this_file: PLAN.md
 
 ## Project Overview
 
 pyxplod is a Python code refactoring tool that "explodes" Python modules by extracting classes and functions into separate files. It offers two methods:
+
 - `files`: Creates flat file structure with prefixed names
 - `dirs`: Creates package directories with cleaner imports
 
 ## Current State Analysis (2025-06-29)
 
 ### ✅ Completed Features
+
 - Core functionality for extracting classes/functions
 - Two extraction methods (files/dirs)
 - Module-level variable resolution
@@ -21,15 +24,16 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
 ### 🔍 Key Issues Identified
 
 1. **Type Safety**: Minimal type hints throughout codebase
-2. **Error Handling**: Basic error handling, no graceful recovery
-3. **Documentation**: Missing comprehensive docstrings and API docs
-4. **Features**: Missing essential features like dry-run, config files
-5. **Performance**: No optimization for large codebases
-6. **Code Quality**: Inconsistent logging patterns, missing validation
+1. **Error Handling**: Basic error handling, no graceful recovery
+1. **Documentation**: Missing comprehensive docstrings and API docs
+1. **Features**: Missing essential features like dry-run, config files
+1. **Performance**: No optimization for large codebases
+1. **Code Quality**: Inconsistent logging patterns, missing validation
 
 ## Sprint 1: Code Quality & Robustness (High Priority)
 
 ### 1.1 Type System Enhancement
+
 - [ ] Add comprehensive type hints to all functions
   - [ ] Use simple types: `list[str]`, `dict[str, Any]`, `str | None`
   - [ ] Add return type annotations
@@ -38,6 +42,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
   - [ ] Run mypy in strict mode as part of CI
 
 ### 1.2 Error Handling & Validation
+
 - [ ] Implement proper error recovery
   - [ ] Add `--skip-errors` flag to continue on syntax errors
   - [ ] Partial file processing when AST parsing fails
@@ -49,6 +54,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
   - [ ] Handle encoding errors gracefully
 
 ### 1.3 Logging & Debugging
+
 - [ ] Implement proper logging pattern per CLAUDE.md
   - [ ] Add `this_file` marker to all source files
   - [ ] Use loguru consistently with proper log levels
@@ -57,6 +63,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
   - [ ] Add timing information for performance debugging
 
 ### 1.4 Code Element Preservation
+
 - [ ] Fix decorator preservation
   - [ ] Maintain `@property`, `@staticmethod`, `@classmethod`
   - [ ] Handle complex decorator chains
@@ -73,6 +80,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
 ## Sprint 2: Essential Features (High Priority)
 
 ### 2.1 CLI Enhancements
+
 - [ ] Add `--dry-run` mode
   - [ ] Show what would be changed without writing
   - [ ] Display file creation/modification summary
@@ -84,6 +92,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
   - [ ] Document all configuration options
 
 ### 2.2 File Filtering
+
 - [ ] Add `--exclude` patterns
   - [ ] Support glob patterns
   - [ ] Multiple exclude patterns
@@ -92,10 +101,11 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
   - [ ] Whitelist specific files/patterns
   - [ ] Override default Python file detection
 - [ ] Add `--include-private` flag
-  - [ ] Process private methods/classes (_name)
+  - [ ] Process private methods/classes (\_name)
   - [ ] Process dunder methods (__name__)
 
 ### 2.3 Advanced Code Handling
+
 - [ ] Support nested definitions
   - [ ] Extract nested classes
   - [ ] Handle inner functions
@@ -108,6 +118,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
 ## Sprint 3: Testing & Documentation (Medium Priority)
 
 ### 3.1 Test Suite Enhancement
+
 - [ ] Increase test coverage to 95%+
   - [ ] Add edge case tests
   - [ ] Test error conditions
@@ -123,6 +134,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
   - [ ] Performance benchmarks
 
 ### 3.2 Documentation
+
 - [ ] Add comprehensive docstrings
   - [ ] Document all public functions
   - [ ] Add usage examples
@@ -139,6 +151,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
 ## Sprint 4: Performance & Advanced Features (Low Priority)
 
 ### 4.1 Performance Optimization
+
 - [ ] Implement parallel processing
   - [ ] Use multiprocessing for file processing
   - [ ] Configurable worker count
@@ -153,6 +166,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
   - [ ] Fast re-run support
 
 ### 4.2 Advanced Features
+
 - [ ] Add `--format` option
   - [ ] Integrate with Black
   - [ ] Preserve original formatting option
@@ -169,6 +183,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
 ## Sprint 5: Distribution & Deployment (Low Priority)
 
 ### 5.1 Packaging Improvements
+
 - [ ] Add better package metadata
   - [ ] Comprehensive classifiers
   - [ ] Better project description
@@ -179,6 +194,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
   - [ ] Auto-update mechanism
 
 ### 5.2 Integration Support
+
 - [ ] Add pre-commit hook
   - [ ] Validate code before commit
   - [ ] Auto-fix mode
@@ -191,12 +207,14 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
 ## Technical Debt & Refactoring
 
 ### Clean Code
+
 - [ ] Remove unused variables and imports
 - [ ] Consolidate duplicate code
 - [ ] Improve variable naming consistency
 - [ ] Add constants for magic values
 
 ### Architecture
+
 - [ ] Consider plugin architecture for processors
 - [ ] Abstract file I/O for testability
 - [ ] Improve separation of concerns
@@ -205,9 +223,9 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
 ## Risk Mitigation
 
 1. **Breaking Changes**: Maintain backward compatibility
-2. **Performance**: Profile before optimizing
-3. **Complexity**: Keep simple things simple
-4. **Dependencies**: Minimize external dependencies
+1. **Performance**: Profile before optimizing
+1. **Complexity**: Keep simple things simple
+1. **Dependencies**: Minimize external dependencies
 
 ## Success Metrics
 
@@ -220,7 +238,7 @@ pyxplod is a Python code refactoring tool that "explodes" Python modules by extr
 ## Next Steps
 
 1. Complete Sprint 1 (Code Quality)
-2. Release v0.4.0 with core improvements
-3. Gather user feedback
-4. Prioritize Sprint 2 features based on feedback
-5. Establish regular release cycle (monthly)
+1. Release v0.4.0 with core improvements
+1. Gather user feedback
+1. Prioritize Sprint 2 features based on feedback
+1. Establish regular release cycle (monthly)

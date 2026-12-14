@@ -4,13 +4,13 @@ pyxplod offers two primary explosion methods, each suited for different project 
 
 ## Overview of Methods
 
-| Aspect | Files Method | Dirs Method |
-|--------|-------------|-------------|
-| **Output Structure** | Sibling files | Subdirectories |
-| **File Naming** | `original_name_definition.py` | `definition.py` |
-| **Import Style** | Relative imports from siblings | Imports from subdirectory |
-| **Best For** | Simple extraction, flat structures | Complex modules, namespace organization |
-| **`__init__.py` Files** | Not created | Created with imports + remaining code |
+| Aspect                  | Files Method                       | Dirs Method                             |
+| ----------------------- | ---------------------------------- | --------------------------------------- |
+| **Output Structure**    | Sibling files                      | Subdirectories                          |
+| **File Naming**         | `original_name_definition.py`      | `definition.py`                         |
+| **Import Style**        | Relative imports from siblings     | Imports from subdirectory               |
+| **Best For**            | Simple extraction, flat structures | Complex modules, namespace organization |
+| **`__init__.py` Files** | Not created                        | Created with imports + remaining code   |
 
 ## Files Method (`--method files`)
 
@@ -19,12 +19,14 @@ The files method extracts definitions to sibling files alongside the original.
 ### Structure Example
 
 **Before explosion:**
+
 ```
 project/
 └── utils.py
 ```
 
 **After explosion:**
+
 ```
 project/
 ├── utils.py                    # Modified original
@@ -36,12 +38,13 @@ project/
 ### How It Works
 
 1. **Extract each definition** to a new file with pattern `{original}_{definition}.py`
-2. **Modify original file** to import from the new files
-3. **Preserve module-level code** in the original file
+1. **Modify original file** to import from the new files
+1. **Preserve module-level code** in the original file
 
 ### Example Transformation
 
 **Original (`utils.py`):**
+
 ```python
 import json
 from pathlib import Path
@@ -66,6 +69,7 @@ print("Utils module loaded")
 **After explosion:**
 
 **`utils.py` (modified):**
+
 ```python
 from .utils_config_manager import ConfigManager
 from .utils_format_data import format_data
@@ -76,6 +80,7 @@ print("Utils module loaded")
 ```
 
 **`utils_config_manager.py` (new):**
+
 ```python
 import json
 from pathlib import Path
@@ -93,6 +98,7 @@ class ConfigManager:
 ```
 
 **`utils_format_data.py` (new):**
+
 ```python
 import json
 
@@ -127,12 +133,14 @@ The dirs method creates subdirectories for each original file, organizing extrac
 ### Structure Example
 
 **Before explosion:**
+
 ```
 project/
 └── utils.py
 ```
 
 **After explosion:**
+
 ```
 project/
 └── utils/
@@ -145,13 +153,14 @@ project/
 ### How It Works
 
 1. **Create subdirectory** named after the original file (without `.py`)
-2. **Extract definitions** to individual files in the subdirectory
-3. **Generate `__init__.py`** with imports and remaining module-level code
-4. **Handle special files** (`__init__.py`, `__main__.py`) using files method
+1. **Extract definitions** to individual files in the subdirectory
+1. **Generate `__init__.py`** with imports and remaining module-level code
+1. **Handle special files** (`__init__.py`, `__main__.py`) using files method
 
 ### Example Transformation
 
 **Original (`utils.py`):**
+
 ```python
 import json
 from pathlib import Path
@@ -178,6 +187,7 @@ if not _initialized:
 **After explosion:**
 
 **`utils/__init__.py` (new):**
+
 ```python
 import json
 from pathlib import Path
@@ -194,6 +204,7 @@ if not _initialized:
 ```
 
 **`utils/config_manager.py` (new):**
+
 ```python
 from pathlib import Path
 
@@ -206,6 +217,7 @@ class ConfigManager:
 ```
 
 **`utils/format_data.py` (new):**
+
 ```python
 import json
 
@@ -287,17 +299,19 @@ pyxplod src/large_module.py output/ --method dirs
 Start with files method, then reorganize:
 
 1. **First pass**: Use files method for quick extraction
-2. **Review**: Identify related components
-3. **Second pass**: Use dirs method or manual reorganization
+1. **Review**: Identify related components
+1. **Second pass**: Use dirs method or manual reorganization
 
 ## Performance Considerations
 
 ### Files Method
+
 - **Faster processing**: Simpler file operations
 - **Less disk space**: No additional directories
 - **Simpler cleanup**: Fewer files to manage
 
-### Dirs Method  
+### Dirs Method
+
 - **Slightly slower**: More directory operations
 - **More organized**: Better long-term maintainability
 - **Package benefits**: Can leverage Python package features

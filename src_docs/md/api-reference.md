@@ -22,21 +22,23 @@ def main(
 
 **Parameters:**
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `input_dir_str` | `str` | ✅ | Path to input directory containing Python files |
-| `output` | `str` | ✅ | Path to output directory for exploded files |
-| `method` | `str` | ❌ | Explosion method: `"files"` or `"dirs"` (default: `"files"`) |
-| `verbose` | `bool` | ❌ | Enable verbose logging (default: `False`) |
+| Parameter       | Type   | Required | Description                                                  |
+| --------------- | ------ | -------- | ------------------------------------------------------------ |
+| `input_dir_str` | `str`  | ✅       | Path to input directory containing Python files              |
+| `output`        | `str`  | ✅       | Path to output directory for exploded files                  |
+| `method`        | `str`  | ❌       | Explosion method: `"files"` or `"dirs"` (default: `"files"`) |
+| `verbose`       | `bool` | ❌       | Enable verbose logging (default: `False`)                    |
 
 **Returns:** `None`
 
 **Raises:**
+
 - `ValueError`: If method is not `"files"` or `"dirs"`
 - `FileNotFoundError`: If input directory doesn't exist
 - `PermissionError`: If output directory can't be created or written to
 
 **Example:**
+
 ```python
 from pyxplod.cli import main
 
@@ -65,11 +67,13 @@ def find_python_files(directory: Path) -> list[Path]
 ```
 
 **Parameters:**
+
 - `directory` (`Path`): Directory to search for Python files
 
 **Returns:** List of Path objects for found Python files
 
 **Example:**
+
 ```python
 from pathlib import Path
 from pyxplod.file_utils import find_python_files
@@ -89,12 +93,14 @@ def validate_paths(input_path: Path, output_path: Path) -> bool
 ```
 
 **Parameters:**
+
 - `input_path` (`Path`): Input directory path
 - `output_path` (`Path`): Output directory path
 
 **Returns:** `True` if paths are valid, `False` otherwise
 
 **Example:**
+
 ```python
 from pathlib import Path
 from pyxplod.file_utils import validate_paths
@@ -123,11 +129,13 @@ def process_python_file(
 ```
 
 **Parameters:**
+
 - `file_path` (`Path`): Path to the Python file to process
 - `output_base` (`Path`): Base output directory
 - `input_base` (`Path`): Base input directory
 
 **Example:**
+
 ```python
 from pathlib import Path
 from pyxplod.processors import process_python_file
@@ -152,11 +160,13 @@ def process_python_file_dirs(
 ```
 
 **Parameters:**
+
 - `file_path` (`Path`): Path to the Python file to process
-- `output_base` (`Path`): Base output directory  
+- `output_base` (`Path`): Base output directory
 - `input_base` (`Path`): Base input directory
 
 **Example:**
+
 ```python
 from pathlib import Path
 from pyxplod.processors import process_python_file_dirs
@@ -181,11 +191,13 @@ def extract_imports(tree: ast.Module) -> list[ast.stmt]
 ```
 
 **Parameters:**
+
 - `tree` (`ast.Module`): Parsed AST module
 
 **Returns:** List of import statement nodes
 
 **Example:**
+
 ```python
 import ast
 from pyxplod.ast_utils import extract_imports
@@ -206,11 +218,13 @@ def find_top_level_definitions(tree: ast.Module) -> list[ast.stmt]
 ```
 
 **Parameters:**
+
 - `tree` (`ast.Module`): Parsed AST module
 
 **Returns:** List of definition nodes (ClassDef, FunctionDef, AsyncFunctionDef)
 
 **Example:**
+
 ```python
 import ast
 from pyxplod.ast_utils import find_top_level_definitions
@@ -232,11 +246,13 @@ def get_used_names(node: ast.AST) -> set[str]
 ```
 
 **Parameters:**
+
 - `node` (`ast.AST`): AST node to analyze
 
 **Returns:** Set of name strings used in the node
 
 **Example:**
+
 ```python
 import ast
 from pyxplod.ast_utils import get_used_names, find_top_level_definitions
@@ -262,12 +278,14 @@ def filter_imports_for_names(
 ```
 
 **Parameters:**
+
 - `imports` (`list[ast.stmt]`): List of import statement nodes
 - `used_names` (`set[str]`): Set of names that are used
 
 **Returns:** Filtered list of import statements
 
 **Example:**
+
 ```python
 import ast
 from pyxplod.ast_utils import (
@@ -298,11 +316,13 @@ def find_module_variables(tree: ast.Module) -> dict[str, ast.stmt]
 ```
 
 **Parameters:**
+
 - `tree` (`ast.Module`): Parsed AST module
 
 **Returns:** Dictionary mapping variable names to assignment nodes
 
 **Example:**
+
 ```python
 import ast
 from pyxplod.ast_utils import find_module_variables
@@ -328,12 +348,14 @@ def get_needed_variables(
 ```
 
 **Parameters:**
+
 - `definition` (`ast.stmt`): Function or class definition
 - `module_vars` (`dict[str, ast.stmt]`): Module variables mapping
 
 **Returns:** List of needed variable assignment nodes
 
 **Example:**
+
 ```python
 import ast
 from pyxplod.ast_utils import (
@@ -364,11 +386,13 @@ def to_snake_case(name: str) -> str
 ```
 
 **Parameters:**
+
 - `name` (`str`): Name to convert (PascalCase, camelCase, etc.)
 
 **Returns:** snake_case version of the name
 
 **Example:**
+
 ```python
 from pyxplod.utils import to_snake_case
 
@@ -397,6 +421,7 @@ def generate_safe_filename(
 ```
 
 **Parameters:**
+
 - `base_name` (`str`): Base filename without extension
 - `extension` (`str`): File extension (including dot)
 - `directory` (`Path`): Directory where file will be created
@@ -404,6 +429,7 @@ def generate_safe_filename(
 **Returns:** Safe filename that doesn't conflict with existing files
 
 **Example:**
+
 ```python
 from pathlib import Path
 from pyxplod.file_utils import generate_safe_filename

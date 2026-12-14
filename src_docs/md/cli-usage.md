@@ -10,21 +10,21 @@ pyxplod <input_directory> <output_directory> --method <method> [options]
 
 ### Required Arguments
 
-| Argument | Description | Example |
-|----------|-------------|---------|
-| `input_directory` | Path to source code directory | `./src/` |
-| `output_directory` | Path for exploded output | `./exploded/` |
+| Argument           | Description                   | Example       |
+| ------------------ | ----------------------------- | ------------- |
+| `input_directory`  | Path to source code directory | `./src/`      |
+| `output_directory` | Path for exploded output      | `./exploded/` |
 
 ### Required Options
 
-| Option | Values | Description |
-|--------|--------|-------------|
+| Option     | Values            | Description               |
+| ---------- | ----------------- | ------------------------- |
 | `--method` | `files` \| `dirs` | Explosion strategy to use |
 
 ### Optional Flags
 
-| Flag | Description | Default |
-|------|-------------|---------|
+| Flag        | Description                    | Default |
+| ----------- | ------------------------------ | ------- |
 | `--verbose` | Enable detailed logging output | `False` |
 
 ## Detailed Command Reference
@@ -45,6 +45,7 @@ pyxplod /home/user/code/project /tmp/exploded --method files
 ```
 
 **Requirements:**
+
 - Directory must exist and be readable
 - Should contain `.py` files (directly or in subdirectories)
 - Symbolic links are followed
@@ -62,6 +63,7 @@ pyxplod ./src ./existing_output --method dirs
 ```
 
 **Behavior:**
+
 - Creates directory structure as needed
 - Preserves relative paths from input
 - Overwrites existing files without warning
@@ -115,6 +117,7 @@ pyxplod ./src ./output --method files --verbose
 ```
 
 **Verbose output includes:**
+
 - File discovery progress
 - AST parsing details
 - Import analysis results
@@ -122,6 +125,7 @@ pyxplod ./src ./output --method files --verbose
 - Error stack traces
 
 **Sample verbose output:**
+
 ```
 14:23:45 | DEBUG | Found 15 Python files to process
 14:23:45 | DEBUG | Processing src/utils.py
@@ -136,6 +140,7 @@ pyxplod ./src ./output --method files --verbose
 ### Example 1: Simple Project
 
 **Project structure:**
+
 ```
 my_app/
 ├── main.py
@@ -144,11 +149,13 @@ my_app/
 ```
 
 **Command:**
+
 ```bash
 pyxplod my_app exploded_app --method files --verbose
 ```
 
 **Result:**
+
 ```
 exploded_app/
 ├── main.py
@@ -162,6 +169,7 @@ exploded_app/
 ### Example 2: Complex Package
 
 **Project structure:**
+
 ```
 package/
 ├── __init__.py
@@ -175,11 +183,13 @@ package/
 ```
 
 **Command:**
+
 ```bash
 pyxplod package exploded_package --method dirs
 ```
 
 **Result:**
+
 ```
 exploded_package/
 ├── __init__.py
@@ -204,6 +214,7 @@ exploded_package/
 ### Example 3: Legacy Code Refactoring
 
 **Large monolithic file (`legacy.py`):**
+
 ```python
 # 500+ lines with multiple classes and functions
 class DatabaseManager: ...
@@ -215,11 +226,13 @@ def format_output(): ...
 ```
 
 **Command:**
+
 ```bash
 pyxplod . refactored --method dirs --verbose
 ```
 
 **Benefits:**
+
 - Breaks down 500+ line file into focused modules
 - Maintains all functionality through imports
 - Creates clear separation of concerns
@@ -242,6 +255,7 @@ pyxplod ./project/utils ./output/utils --method dirs
 ### Common Errors and Solutions
 
 **Error:** `Invalid method 'file'. Must be 'files' or 'dirs'.`
+
 ```bash
 # Wrong
 pyxplod ./src ./out --method file
@@ -251,6 +265,7 @@ pyxplod ./src ./out --method files
 ```
 
 **Error:** `Input directory does not exist: ./nonexistent`
+
 ```bash
 # Check path exists
 ls ./src
@@ -260,6 +275,7 @@ pyxplod ./src ./output --method files
 ```
 
 **Error:** `Failed to process file.py: SyntaxError`
+
 - File contains syntax errors
 - Fix syntax issues before explosion
 - Use `--verbose` to see detailed error information
@@ -274,6 +290,7 @@ pyxplod ./mixed_quality_code ./output --method files --verbose
 ```
 
 **Files that are skipped:**
+
 - Files with syntax errors
 - Files with encoding issues
 - Files that can't be parsed as valid Python

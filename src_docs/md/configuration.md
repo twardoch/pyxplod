@@ -19,12 +19,12 @@ pyxplod is designed to work out-of-the-box with sensible defaults, but offers se
 pyxplod <input> <output> --method <method> [flags]
 ```
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `input` | string | ✅ | Input directory path |
-| `output` | string | ✅ | Output directory path |
-| `--method` | `files`\|`dirs` | ✅ | Explosion method |
-| `--verbose` | flag | ❌ | Enable verbose logging |
+| Parameter   | Type            | Required | Description            |
+| ----------- | --------------- | -------- | ---------------------- |
+| `input`     | string          | ✅       | Input directory path   |
+| `output`    | string          | ✅       | Output directory path  |
+| `--method`  | `files`\|`dirs` | ✅       | Explosion method       |
+| `--verbose` | flag            | ❌       | Enable verbose logging |
 
 ### Advanced Usage
 
@@ -47,6 +47,7 @@ pyxplod . ./exploded --method dirs
 #### Method-Specific Behavior
 
 **Files Method Configuration:**
+
 ```bash
 # Standard files method
 pyxplod ./src ./out --method files
@@ -56,6 +57,7 @@ pyxplod ./src ./out --method files --verbose
 ```
 
 **Dirs Method Configuration:**
+
 ```bash
 # Standard dirs method
 pyxplod ./src ./out --method dirs
@@ -116,6 +118,7 @@ pyxplod ./src ./out --method files
 ```
 
 **Output:**
+
 ```
 Found 12 Python files to process
 ✨ Successfully exploded 12 files to ./out using method 'files'
@@ -128,6 +131,7 @@ pyxplod ./src ./out --method files --verbose
 ```
 
 **Output:**
+
 ```
 14:23:01 | DEBUG | Starting pyxplod with method: files
 14:23:01 | DEBUG | Input path: /home/user/src (resolved)

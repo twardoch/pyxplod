@@ -7,9 +7,9 @@ Comprehensive guide to how pyxplod organizes output files, naming conventions, d
 pyxplod follows consistent organizational principles across both explosion methods:
 
 1. **Predictable Naming**: File names follow clear, systematic patterns
-2. **Relative Path Preservation**: Input directory structure is maintained in output
-3. **Import Consistency**: Generated imports follow Python conventions
-4. **Self-Contained Modules**: Each extracted file is independently functional
+1. **Relative Path Preservation**: Input directory structure is maintained in output
+1. **Import Consistency**: Generated imports follow Python conventions
+1. **Self-Contained Modules**: Each extracted file is independently functional
 
 ## Files Method Organization
 
@@ -60,6 +60,7 @@ output/
 ### Complex Example
 
 **Input structure:**
+
 ```
 project/
 ├── core/
@@ -72,6 +73,7 @@ project/
 ```
 
 **Output structure (files method):**
+
 ```
 exploded/
 ├── core/
@@ -93,6 +95,7 @@ exploded/
 ### Import Patterns
 
 **Original file after explosion:**
+
 ```python
 # core/database.py (modified)
 from .database_connection_manager import ConnectionManager
@@ -104,6 +107,7 @@ logger = get_logger(__name__)
 ```
 
 **Extracted files:**
+
 ```python
 # core/database_connection_manager.py
 import asyncio
@@ -160,6 +164,7 @@ output/
 ### Complex Example
 
 **Input structure:**
+
 ```
 project/
 ├── core/
@@ -172,6 +177,7 @@ project/
 ```
 
 **Output structure (dirs method):**
+
 ```
 exploded/
 ├── core/
@@ -196,6 +202,7 @@ exploded/
 ### `__init__.py` Generation
 
 **Original file content:**
+
 ```python
 # core/database.py
 import asyncio
@@ -222,6 +229,7 @@ logger.info("Database module loaded")
 ```
 
 **Generated `__init__.py`:**
+
 ```python
 # core/database/__init__.py
 import asyncio
@@ -255,6 +263,7 @@ Package initialization files receive special treatment:
 ```
 
 **Example:**
+
 ```
 input/
 └── package/
@@ -278,6 +287,7 @@ Module entry points also get special handling:
 ```
 
 **Example:**
+
 ```
 input/
 └── mypackage/
@@ -330,6 +340,7 @@ pyxplod ./src ./output --method files --verbose
 Input directory structure is preserved in output:
 
 **Input:**
+
 ```
 project/
 ├── src/
@@ -343,6 +354,7 @@ project/
 ```
 
 **Output (files method):**
+
 ```
 exploded/
 ├── src/
@@ -530,5 +542,6 @@ Understanding file organization helps you:
 - **Troubleshoot organization issues**
 
 Continue with:
+
 - [API Reference](api-reference.md) - Programmatic access to organization functions
 - [CLI Usage](cli-usage.md) - Command-line options affecting organization

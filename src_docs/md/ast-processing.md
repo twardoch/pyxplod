@@ -8,10 +8,10 @@ An **Abstract Syntax Tree (AST)** is a tree representation of the syntactic stru
 
 ### Why AST Over Text Processing?
 
-| Approach | Advantages | Disadvantages |
-|----------|------------|---------------|
-| **Text/Regex** | Simple to implement | Fragile, misses context, error-prone |
-| **AST Processing** | Precise, context-aware, robust | More complex, requires parsing |
+| Approach           | Advantages                     | Disadvantages                        |
+| ------------------ | ------------------------------ | ------------------------------------ |
+| **Text/Regex**     | Simple to implement            | Fragile, misses context, error-prone |
+| **AST Processing** | Precise, context-aware, robust | More complex, requires parsing       |
 
 pyxplod uses AST processing for reliability and accuracy.
 
@@ -31,6 +31,7 @@ print(ast.dump(tree, indent=2))
 ```
 
 **Output:**
+
 ```python
 Module(
   body=[
@@ -89,8 +90,9 @@ def find_top_level_definitions(tree: ast.Module) -> list[ast.stmt]:
 ```
 
 **Extracted node types:**
+
 - `ast.ClassDef`: Class definitions
-- `ast.FunctionDef`: Function definitions  
+- `ast.FunctionDef`: Function definitions
 - `ast.AsyncFunctionDef`: Async function definitions
 
 ### 3. Name Usage Analysis
@@ -118,6 +120,7 @@ class NameVisitor(ast.NodeVisitor):
 ```
 
 **Example analysis:**
+
 ```python
 def process_data(filename: str) -> dict:
     """Function that uses os, json, Path."""
@@ -220,6 +223,7 @@ def api_call():
 ```
 
 **Variable detection:**
+
 ```python
 def find_module_variables(tree: ast.Module) -> dict[str, ast.stmt]:
     """Find all module-level variable assignments."""
@@ -264,6 +268,7 @@ def decorated_function():
 ```
 
 **Decorator analysis:**
+
 ```python
 def analyze_decorators(definition: ast.stmt) -> set[str]:
     """Analyze decorator usage in a definition."""
@@ -295,6 +300,7 @@ def process_files(
 ```
 
 **Type annotation analysis:**
+
 ```python
 def analyze_type_annotations(definition: ast.FunctionDef) -> set[str]:
     """Extract names used in type annotations."""
@@ -537,5 +543,6 @@ Understanding AST processing helps you:
 - **Optimize performance** for large codebases
 
 Continue with:
+
 - [File Organization](file-organization.md) - How AST processing results in organized output
 - [API Reference](api-reference.md) - Programmatic access to AST utilities

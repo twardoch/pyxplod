@@ -160,15 +160,15 @@ def find_all_module_level_elements(tree: ast.AST) -> dict[str, list]:
     - 'definitions': Functions and classes
     """
     elements = {
-        'imports': extract_imports(tree),
-        'constants': find_module_constants(tree),
-        'variables': [],
-        'definitions': find_definitions(tree)
+        "imports": extract_imports(tree),
+        "constants": find_module_constants(tree),
+        "variables": [],
+        "definitions": find_definitions(tree),
     }
-    
+
     # Separate variables from constants
     all_variables = find_module_variables(tree)
-    constant_names = {name for _, name in elements['constants']}
-    elements['variables'] = [(node, name) for node, name in all_variables if name not in constant_names]
-    
+    constant_names = {name for _, name in elements["constants"]}
+    elements["variables"] = [(node, name) for node, name in all_variables if name not in constant_names]
+
     return elements

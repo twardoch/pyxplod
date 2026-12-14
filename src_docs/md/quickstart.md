@@ -15,12 +15,14 @@ pyxplod input_directory output_directory --method files
 Let's explode a sample Python project:
 
 1. **Create a sample project**:
+
 ```bash
 mkdir my_project
 cd my_project
 ```
 
 2. **Create a Python file** (`utils.py`):
+
 ```python
 """Utility functions and classes."""
 
@@ -55,6 +57,7 @@ def validate_path(path_str: str) -> bool:
 ```
 
 3. **Run pyxplod**:
+
 ```bash
 pyxplod my_project exploded_project --method files --verbose
 ```
@@ -90,6 +93,7 @@ DEFAULT_CONFIG = {"debug": False, "version": "1.0"}
 ### Extracted Files
 
 **`utils_config_manager.py`:**
+
 ```python
 import json
 from pathlib import Path
@@ -112,6 +116,7 @@ class ConfigManager:
 ```
 
 **`utils_format_output.py`:**
+
 ```python
 import json
 
@@ -129,6 +134,7 @@ def format_output(data: dict) -> str:
 - Original file imports from sibling files
 
 **Example structure:**
+
 ```
 project/
 ├── module.py
@@ -144,6 +150,7 @@ project/
 - Creates `__init__.py` with imports and remaining code
 
 **Example structure:**
+
 ```
 project/
 └── module/
@@ -157,23 +164,23 @@ Try both methods to see which fits your project structure better!
 
 ## Command Options
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--method` | Explosion method: `files` or `dirs` | `files` |
-| `--verbose` | Enable detailed logging | `False` |
+| Option      | Description                         | Default |
+| ----------- | ----------------------------------- | ------- |
+| `--method`  | Explosion method: `files` or `dirs` | `files` |
+| `--verbose` | Enable detailed logging             | `False` |
 
 ## Best Practices
 
 1. **Start Small**: Test on a small project first
-2. **Backup Original**: Always keep a backup of your original code
-3. **Use Version Control**: Commit before exploding to track changes
-4. **Review Output**: Check extracted files for correctness
-5. **Test Functionality**: Ensure your code still works after explosion
+1. **Backup Original**: Always keep a backup of your original code
+1. **Use Version Control**: Commit before exploding to track changes
+1. **Review Output**: Check extracted files for correctness
+1. **Test Functionality**: Ensure your code still works after explosion
 
 ## Common Use Cases
 
 - **Legacy Code Refactoring**: Break down large, monolithic modules
-- **Project Reorganization**: Improve code structure and maintainability  
+- **Project Reorganization**: Improve code structure and maintainability
 - **Module Splitting**: Separate concerns into focused files
 - **Code Review Preparation**: Make large files easier to review
 
