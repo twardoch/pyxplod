@@ -154,9 +154,9 @@ def filter_imports_for_names(imports: Iterable[ImportStatement], used_names: Col
     return needed
 
 
-def create_import_statement(module: str, *names: str) -> ast.ImportFrom:
-    """Build `from .module import name, ...` for a sibling module."""
-    return ast.ImportFrom(module=module, names=[ast.alias(name=name) for name in names], level=1)
+def create_import_statement(module: str, *names: str, level: int = 1) -> ast.ImportFrom:
+    """Build `from .module import name, ...` for a sibling module, or an absolute import with level 0."""
+    return ast.ImportFrom(module=module, names=[ast.alias(name=name) for name in names], level=level)
 
 
 def deepen_relative_imports(tree: ast.Module) -> bool:

@@ -192,8 +192,8 @@ print("Module loaded")
         # Check main file content
         main_content = (output_dir / "test.py").read_text()
         assert "import os" in main_content
-        assert "from .test_test_class import TestClass" in main_content
-        assert "from .test_test_function import test_function" in main_content
+        assert "from test_test_class import TestClass" in main_content
+        assert "from test_test_function import test_function" in main_content
         assert "print('Module loaded')" in main_content or 'print("Module loaded")' in main_content
         assert "def test_function" not in main_content
         assert "class TestClass" not in main_content
@@ -357,7 +357,6 @@ DEBUG = True
 
         process_python_file_dirs(test_file, output_dir, input_dir)
 
-        # Should create a directory with __init__.py containing original content
-        assert (output_dir / "constants").is_dir()
-        assert (output_dir / "constants" / "__init__.py").exists()
-        assert (output_dir / "constants" / "__init__.py").read_text() == test_file.read_text()
+        # A module with nothing to extract has no reason to become a package
+        assert not (output_dir / "constants").exists()
+        assert (output_dir / "constants.py").read_text() == test_file.read_text()

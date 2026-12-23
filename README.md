@@ -18,7 +18,7 @@ Python 3.10 or newer is required.
 pyxplod INPUT_DIR OUTPUT_DIR [--method files|dirs] [--verbose]
 ```
 
-`OUTPUT_DIR` must be outside `INPUT_DIR`. The exit code is 1 if the arguments are invalid or any file could not be processed. A file with a syntax error is skipped and is missing from the output.
+Neither directory may contain the other. The exit code is not 0 if the arguments are invalid or any file could not be processed. A file with a syntax error is skipped and is missing from the output.
 
 Take this `shop.py`:
 
@@ -62,7 +62,7 @@ class Item:
         return json.dumps(self.price)
 ```
 
-From Python, call `pyxplod.main("src", "out", method="dirs")`. It raises `SystemExit` where the command would exit with 1.
+From Python, call `pyxplod.main("src", "out", method="dirs")`. It raises `SystemExit` where the command would fail.
 
 ## What stays in the original module
 
@@ -71,20 +71,23 @@ From Python, call `pyxplod.main("src", "out", method="dirs")`. It raises `System
 - uses `global`, `globals()`, `eval`, `exec`, `__name__` or `__file__`;
 - is part of a circular dependency, such as two functions that call each other;
 - needs a name that cannot move: one that is assigned more than once, or is set inside `if`, `try`, `for` or `with`. That includes imports under `if TYPE_CHECKING:`;
-- needs an import that comes after the first class or function;
+- needs an import that comes after the first class, function or computed variable;
+- needs a class or decorated function further down, and importing that early would change the order in which code runs;
 - depends on something else that stays.
 
-With `--method dirs`, some modules are still handled by the `files` method, because a package would break them: `__init__.py`, `__main__.py` and similar, modules that use `__file__`, and `mod.py` next to a directory `mod/`.
+`setup.py`, `conftest.py`, `test_*.py` and `*_test.py` are always copied whole, because other tools expect their content in that file.
+
+With `--method dirs`, some modules are still handled by the `files` method, because a package would break them: `__init__.py`, `__main__.py` and similar, `mod.py` next to a directory `mod/`, and modules that use `__file__`, `__package__` or `__name__` (other than to name a logger). The last group includes scripts with `if __name__ == "__main__":`.
 
 ## Limitations
 
 - **Comments and formatting are lost** in every module that is split, because the code is regenerated from its syntax tree. Run a formatter afterwards. Modules with nothing to extract are copied unchanged.
-- **Scripts need `python -m`.** The generated imports are relative, so run `python -m package.module` instead of `python package/module.py`.
+- **Scripts in subdirectories need `python -m`.** Imports between generated files are relative there, so run `python -m package.module` instead of `python package/module.py`. Modules at the top of `INPUT_DIR` use absolute imports, unless they belong to a package.
 - **Replacing a module's attributes from outside has less effect.** After `mock.patch("shop.taxed")`, `Item` still calls the original, which it imports from its own file.
 - **`__module__` changes**, for example to `shop.item`. This affects pickles, `repr` and tracebacks.
 - Only `.py` files are written. Copy data files yourself.
 
-As a check, the test suites of three projects were run on exploded copies, with the same result for both methods: click passed 97% of 2681 tests, Jinja 99% of 911, and packaging 99.9% of 64243. The failures inspected came from the limitations on attributes and `__module__`.
+As a check, the test suites of three projects were run on exploded copies, with the same result for both methods: click passed 99.3% of 2681 tests, Jinja 99% of 911, and packaging 99.9% of 64243. The failures inspected came from the limitations on attributes and `__module__`.
 
 ## Develop
 
@@ -99,6 +102,7 @@ uv run ruff check . && uv run ruff format .
 | --------------- | ---------------------------------------------------------------- |
 | `cli.py`        | command line, logging and progress                               |
 | `planner.py`    | decides what can move                                            |
+| `effects.py`    | tells passive statements from those that run code                |
 | `processors.py` | writes the files for both methods                                |
 | `ast_utils.py`  | finds bound and used names, builds imports                       |
 | `file_utils.py` | finds files, checks paths, picks file names                      |

@@ -50,9 +50,10 @@ def plan(code: str) -> tuple[list[str], list[str]]:
         ("def f(): return g()\ndef g(): return f()\ndef h(): return f()\ndef i(): return 1", ["i"], []),
         # Would run earlier than before
         ("X = 1\nprint(X)\nY = int('2')\ndef f(): return Y", [], []),
-        ("def f(): return C\nprint()\nclass C: pass", ["C"], []),
-        ("def f(): return g()\nprint()\ndef g(a=[]): pass", ["g"], []),
-        ("def f(): return g()\nprint()\ndef g(*, a, b=1): pass", ["g"], []),
+        ("def f(): return C\nprint()\nclass C(B): pass", ["C"], []),
+        ("def f(): return C\nprint()\nclass C: pass", ["f", "C"], []),
+        ("def f(): return g()\nprint()\ndef g(a=h()): pass", ["g"], []),
+        ("def f(): return g()\nprint()\ndef g(*, a, b=h()): pass", ["g"], []),
         ("def f(): return g()\nprint()\ndef g(*, a): pass", ["f", "g"], []),
         ("def f(): return a\nimport a\ndef g(): return 1", ["g"], []),
         ("X = 1\nprint(X)\nimport a\ndef f(): return a", [], []),

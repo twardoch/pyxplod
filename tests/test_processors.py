@@ -28,8 +28,8 @@ def test_files_when_variables_shared_then_common_module_is_per_module(tmp_path: 
     """Two modules in one directory must not share a common module."""
     output = explode(tmp_path, "mod.py", {"mod.py": f"X = 1\nZ = 3\nY = 2\n{FUNCTION}def g():\n    return X + Y\n"})
     assert output["mod_common.py"] == '"""Variables shared across the exploded modules."""\nX = 1\nY = 2\n'
-    assert output["mod_g.py"] == "from .mod_common import X, Y\n\ndef g():\n    return X + Y\n"
-    assert output["mod.py"] == ("from .mod_common import X, Y\nZ = 3\nfrom .mod_f import f\nfrom .mod_g import g\n")
+    assert output["mod_g.py"] == "from mod_common import X, Y\n\ndef g():\n    return X + Y\n"
+    assert output["mod.py"] == ("from mod_common import X, Y\nZ = 3\nfrom mod_f import f\nfrom mod_g import g\n")
 
 
 def test_files_when_generated_name_is_an_input_then_numbered(tmp_path: Path) -> None:
@@ -68,10 +68,21 @@ def test_dirs_when_package_would_break_module_then_uses_files_method(
     assert output.keys() == {name, f"{Path(name).stem}_f.py"}
 
 
-def test_dirs_when_nothing_extracted_then_relative_imports_still_adjusted(tmp_path: Path) -> None:
-    """The module moves one package down even when it stays whole."""
-    output = explode(tmp_path, "mod.py", {"mod.py": "from . import other\n"}, dirs=True)
-    assert output == {"mod/__init__.py": "from .. import other\n"}
+@pytest.mark.parametrize("name", ["setup.py", "conftest.py", "test_mod.py", "mod_test.py"])
+@pytest.mark.parametrize("dirs", [False, True])
+def test_any_method_when_tool_expects_file_then_copied(tmp_path: Path, name: str, dirs: bool) -> None:  # noqa: FBT001
+    """Pytest finds fixtures and tests by file, and setuptools runs `setup.py`."""
+    assert explode(tmp_path, name, {name: FUNCTION}, dirs=dirs) == {name: FUNCTION}
+
+
+def test_process_when_copied_then_permissions_are_kept(tmp_path: Path) -> None:
+    """An executable script stays executable."""
+    source = tmp_path / "in" / "tool.py"
+    source.parent.mkdir()
+    source.write_text("#!/usr/bin/env python3\nprint()\n")
+    source.chmod(0o755)
+    process_python_file(source, tmp_path / "out", source.parent)
+    assert (tmp_path / "out" / "tool.py").stat().st_mode == source.stat().st_mode
 
 
 def test_process_when_bytes_are_not_utf8_then_encoding_comment_is_honoured(tmp_path: Path) -> None:

@@ -38,7 +38,8 @@ def test_reserve_output_names_when_nested_then_includes_modules_and_packages(tmp
     assert taken == {out: {"a.py", "pkg.py"}, out / "pkg": {"sub.py"}, out / "pkg" / "sub": {"b.py"}}
 
 
-def test_validate_paths_when_output_inside_input_then_rejected(tmp_path: Path) -> None:
-    """Output in the input tree would overwrite sources."""
+def test_validate_paths_when_directories_overlap_then_rejected(tmp_path: Path) -> None:
+    """With `app/app/x.py`, exploding `app` into its parent would overwrite `app/x.py`."""
+    assert not validate_paths(tmp_path, tmp_path.parent)
     assert not validate_paths(tmp_path, tmp_path)
     assert not validate_paths(tmp_path, tmp_path / "out")

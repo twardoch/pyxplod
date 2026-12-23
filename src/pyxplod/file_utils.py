@@ -86,9 +86,10 @@ def validate_paths(input_path: Path, output_path: Path) -> bool:
         logger.error(f"Output path exists but is not a directory: {output_path}")
         return False
 
-    # Writing into the input would overwrite sources, and explode the results on the next run.
-    if output_path.resolve().is_relative_to(input_path.resolve()):
-        logger.error(f"Output path must be outside the input directory: {output_path}")
+    # When one directory contains the other, results can overwrite sources.
+    source, target = input_path.resolve(), output_path.resolve()
+    if target.is_relative_to(source) or source.is_relative_to(target):
+        logger.error(f"Input and output directories must not contain each other: {input_path}, {output_path}")
         return False
 
     return True

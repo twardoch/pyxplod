@@ -25,10 +25,11 @@ command failed at once. This is the first release that works when installed from
 ### Added
 
 - `async` functions are extracted.
-- `planner.py` decides what can move. Definitions that cannot move safely stay in the original module.
+- `planner.py` and `effects.py` decide what can move without changing the order in which code runs. Definitions that cannot move safely stay in the original module.
 - Files that need no change are copied byte for byte, so they keep their comments.
 - Source files with a PEP 263 encoding comment are read correctly.
-- The output directory must be outside the input directory.
+- The input and output directories must not contain each other, because results could overwrite sources.
+- `setup.py`, `conftest.py` and test modules are copied whole.
 - Tests that run exploded code and compare it with the original, including pyxplod itself. Coverage is 100%.
 - Type annotations for the whole code base, checked by mypy in strict mode, and a `py.typed` marker.
 - CI and the release workflow install the built wheel and run it.
@@ -37,6 +38,8 @@ command failed at once. This is the first release that works when installed from
 
 - With `--method files`, the common module is named after its module: `mod_common.py` instead of `common.py`.
 - Moved code is replaced by an import in the same place, so the order of the module stays the same.
+- Modules at the top of the input directory import their parts absolutely, so they also work as scripts.
+- With `--method dirs`, modules with nothing to extract, scripts, and modules that use `__file__` stay files.
 - Messages and progress go to stderr.
 
 ### Removed

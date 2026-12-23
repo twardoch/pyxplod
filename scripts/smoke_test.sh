@@ -17,7 +17,7 @@ printf 'RATE = 2\n\ndef double(x):\n    return x * RATE\n\nclass Item:\n    pric
 
 for method in files dirs; do
   uv run --isolated --no-project --with "$wheel" pyxplod in "out_$method" --method "$method"
-  result="$(uv run --isolated --no-project python -c "from out_$method.shop import Item; print(Item.price)")"
+  result="$(uv run --isolated --no-project python -c "import sys; sys.path.insert(0, 'out_$method'); from shop import Item; print(Item.price)")"
   [[ "$result" == 42 ]] || { echo "error: --method $method gave '$result'" >&2; exit 1; }
 done
 echo "Smoke test passed: $(basename "$wheel")"

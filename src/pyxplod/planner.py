@@ -7,15 +7,19 @@ module, in its original position. A definition stays when it
 
 - needs a name that itself stays (a rebound global, a name set in `try`/`if`, ...),
 - is part of a circular dependency, which would become a circular import,
-- uses `global`, or inspects its own module (`__name__`, `globals()`, ...).
+- uses `global`, or inspects its own module (`__name__`, `globals()`, ...),
+- would make later code run too early, because importing it loads what it needs.
 """
 
 import ast
 from collections import defaultdict
 from dataclasses import dataclass, field
 from enum import Enum, auto
+from itertools import accumulate
+from typing import TypeAlias
 
 from pyxplod.ast_utils import (
+    STAR,
     Definition,
     ImportStatement,
     analyze_name_usage,
@@ -23,28 +27,15 @@ from pyxplod.ast_utils import (
     extract_imports,
     is_future_import,
 )
+from pyxplod.effects import BUILTIN_NAMES, runs_code
 
 # Names whose meaning depends on the module that the code lives in.
 MODULE_NAME = "__name__"
-MODULE_FILE = "__file__"
-MODULE_SENSITIVE_NAMES = frozenset(
-    {MODULE_NAME, MODULE_FILE, "__doc__", "__loader__", "__package__", "__path__", "__spec__"}
-    | {"eval", "exec", "globals"}
-)
+MODULE_LOCATION_NAMES = frozenset({"__file__", "__loader__", "__package__", "__path__", "__spec__"})
+MODULE_SENSITIVE_NAMES = MODULE_LOCATION_NAMES | {MODULE_NAME, "__doc__", "eval", "exec", "globals"}
 
-# Nodes allowed in a value that evaluates the same at any time.
-LITERAL_NODES = (
-    ast.Constant,
-    ast.Tuple,
-    ast.List,
-    ast.Set,
-    ast.Dict,
-    ast.UnaryOp,
-    ast.BinOp,
-    ast.unaryop,
-    ast.operator,
-    ast.expr_context,
-)
+Binders: TypeAlias = dict[str, list[ast.stmt]]
+Dependencies: TypeAlias = dict[str, set[str]]
 
 
 class Kind(Enum):
@@ -57,20 +48,19 @@ class Kind(Enum):
 
 @dataclass(frozen=True)
 class Symbol:
-    """A module-level name that other files may import.
-
-    `segment` counts the executable statements (calls, loops, ...) before it that
-    stay in the original module. Code must not be pulled forward across those.
-    """
+    """A module-level name that other files may import, and the position of its statement."""
 
     kind: Kind
     node: ast.stmt
-    segment: int
+    index: int
 
 
 @dataclass(frozen=True)
 class ModulePlan:
-    """What moves where. Everything not listed stays in the original module."""
+    """What moves where. Everything not listed stays in the original module.
+
+    `imports` are those that other files may repeat, so it leaves out late ones.
+    """
 
     bound: frozenset[str]
     future_imports: list[ImportStatement] = field(default_factory=list)
@@ -82,21 +72,22 @@ class ModulePlan:
 
 def plan_module(tree: ast.Module) -> ModulePlan:
     """Plan the explosion of one parsed module."""
-    binders: defaultdict[str, list[ast.stmt]] = defaultdict(list)
+    binders: Binders = defaultdict(list)
     for statement in tree.body:
         for name in bound_names(statement):
             binders[name].append(statement)
 
-    symbols = _movable_symbols(tree, binders)
+    symbols, is_active = _movable_symbols(tree, binders)
     dependencies = {
-        name: (analyze_name_usage(symbol.node) & binders.keys()) - {name}
+        name: _used_module_names(symbol.node, binders) - {name}
         for name, symbol in symbols.items()
         if symbol.kind is not Kind.IMPORT
     }
-    extracted = _extractable_definitions(symbols, dependencies)
+    extracted = _extractable_definitions(symbols, dependencies, is_active)
     shared = _needed_variables(extracted, symbols, dependencies)
 
-    imports = extract_imports(tree)
+    late_imports = [node for node, active in zip(tree.body, is_active, strict=True) if active]
+    imports = [node for node in extract_imports(tree) if node not in late_imports]
     return ModulePlan(
         bound=frozenset(binders),
         future_imports=[node for node in imports if is_future_import(node)],
@@ -107,11 +98,20 @@ def plan_module(tree: ast.Module) -> ModulePlan:
     )
 
 
+def _used_module_names(node: ast.AST, binders: Binders) -> set[str]:
+    """Return the module-level names a node uses, with `*` for "maybe from a star import"."""
+    used = analyze_name_usage(node)
+    known = used & binders.keys()
+    if STAR in binders and used - known - BUILTIN_NAMES:
+        known.add(STAR)
+    return known
+
+
 def _is_dunder(name: str) -> bool:
     return name.startswith("__") and name.endswith("__")
 
 
-def _stable_names(tree: ast.Module, binders: dict[str, list[ast.stmt]]) -> set[str]:
+def _stable_names(tree: ast.Module, binders: Binders) -> set[str]:
     """Return names that keep one value, so importing them elsewhere is safe."""
     declared_global = {name for node in ast.walk(tree) if isinstance(node, ast.Global) for name in node.names}
 
@@ -120,32 +120,57 @@ def _stable_names(tree: ast.Module, binders: dict[str, list[ast.stmt]]) -> set[s
         same_import = all(isinstance(node, ast.Import) for node in statements)
         return name not in declared_global and not _is_dunder(name) and (len(statements) == 1 or same_import)
 
-    return {name for name, statements in binders.items() if is_stable(name, statements)}
+    return {name for name, statements in binders.items() if is_stable(name, statements)} - {STAR}
 
 
-def _movable_symbols(tree: ast.Module, binders: dict[str, list[ast.stmt]]) -> dict[str, Symbol]:
-    """Find the names that could be imported from another file, ignoring dependencies between definitions."""
+def _movable_symbols(tree: ast.Module, binders: Binders) -> tuple[dict[str, Symbol], list[bool]]:
+    """Find the names that other files could import, ignoring dependencies between definitions.
+
+    Returns:
+        The symbols by name, and for each statement whether it runs code
+    """
     stable = _stable_names(tree, binders)
     symbols: dict[str, Symbol] = {}
-    segment = 0
+    is_active: list[bool] = []
+    has_safe_star_imports = True
     started = False  # Something before this point may move.
-    seen_definition = False
+    # Shared variables run together, when the first of them is needed. After a statement
+    # that runs code and stays, only constants may still join them.
+    is_shared_part_closed = False
+    seen_definition = seen_active_variable = False
 
-    for node in tree.body:
+    for index, node in enumerate(tree.body):
+        active = runs_code(node)
+        names = bound_names(node)
         if isinstance(node, ast.Import | ast.ImportFrom):
-            # A late import often breaks an import cycle, so it must not run earlier.
-            if not (seen_definition or segment):
-                symbols |= {name: Symbol(Kind.IMPORT, node, segment) for name in bound_names(node) & stable}
+            # A late import often breaks an import cycle, or relies on the code before it.
+            active = seen_definition or is_shared_part_closed or seen_active_variable
+            is_shared_part_closed |= active
+            if not active:
+                symbols |= {name: Symbol(Kind.IMPORT, node, index) for name in names & (stable | {STAR})}
+            elif STAR in names:
+                has_safe_star_imports = False
         elif isinstance(node, Definition):
             started = seen_definition = True
+            is_shared_part_closed |= active
             if node.name in stable and not _depends_on_module(node):
-                symbols[node.name] = Symbol(Kind.DEFINITION, node, segment)
-        elif isinstance(node, ast.Assign | ast.AnnAssign) and _is_shareable(node, stable, binders, symbols, segment):
+                symbols[node.name] = Symbol(Kind.DEFINITION, node, index)
+        elif (
+            isinstance(node, ast.Assign | ast.AnnAssign)
+            and not (active and is_shared_part_closed)
+            and _is_shareable(node, stable, binders, symbols)
+        ):
             started = True
-            symbols |= {name: Symbol(Kind.VARIABLE, node, segment) for name in bound_names(node)}
-        elif started and not _is_inert(node):
-            segment += 1
-    return symbols
+            seen_active_variable |= active
+            symbols |= {name: Symbol(Kind.VARIABLE, node, index) for name in names}
+        else:
+            is_shared_part_closed |= started and active
+            has_safe_star_imports &= STAR not in names  # `try: from .fast import *`
+        is_active.append(active)
+
+    if not has_safe_star_imports:
+        symbols.pop(STAR, None)
+    return symbols, is_active
 
 
 def _depends_on_module(node: Definition) -> bool:
@@ -155,19 +180,10 @@ def _depends_on_module(node: Definition) -> bool:
     )
 
 
-def _is_inert(node: ast.stmt) -> bool:
-    """Tell whether a statement has no effect (`pass`, a docstring)."""
-    return isinstance(node, ast.Pass) or (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))
-
-
 def _is_shareable(
-    node: ast.Assign | ast.AnnAssign,
-    stable: set[str],
-    binders: dict[str, list[ast.stmt]],
-    symbols: dict[str, Symbol],
-    segment: int,
+    node: ast.Assign | ast.AnnAssign, stable: set[str], binders: Binders, symbols: dict[str, Symbol]
 ) -> bool:
-    """Tell whether an assignment can run in the shared module instead.
+    """Tell whether an assignment uses and binds only names that the shared module can have.
 
     `__name__` is allowed, because `processors` replaces it with the original
     module name. That keeps `logging.getLogger(__name__)` working.
@@ -177,47 +193,42 @@ def _is_shareable(
         return False
     if bound_names(node) != {target.id for target in targets if isinstance(target, ast.Name)}:
         return False  # A walrus in the value binds more names.
-    if segment and not all(isinstance(child, LITERAL_NODES) for child in ast.walk(node.value)):
+    if analyze_name_usage(node) & (MODULE_SENSITIVE_NAMES - {MODULE_NAME}):
         return False
-
-    used = analyze_name_usage(node) - bound_names(node)
-    if used & (MODULE_SENSITIVE_NAMES - {MODULE_NAME}):
-        return False
-    return all(name in symbols and symbols[name].kind is not Kind.DEFINITION for name in used & binders.keys())
+    used = _used_module_names(node, binders) - bound_names(node)
+    return all(name in symbols and symbols[name].kind is not Kind.DEFINITION for name in used)
 
 
-def _runs_code_when_defined(node: ast.stmt) -> bool:
-    """Tell whether creating a definition can have effects: class bodies, decorators, defaults."""
-    if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-        return True
-    return bool(node.decorator_list or node.args.defaults or any(node.args.kw_defaults))
-
-
-def _extractable_definitions(symbols: dict[str, Symbol], dependencies: dict[str, set[str]]) -> set[str]:
-    """Drop definitions with unmovable or circular dependencies until none are left."""
+def _extractable_definitions(symbols: dict[str, Symbol], dependencies: Dependencies, is_active: list[bool]) -> set[str]:
+    """Drop definitions that cannot move until all others can."""
     extracted = {name for name, symbol in symbols.items() if symbol.kind is Kind.DEFINITION}
+    active_before = [0, *accumulate(is_active)]
 
-    def is_available(name: str, user: Symbol) -> bool:
+    def is_available(name: str) -> bool:
+        return name in symbols and (symbols[name].kind is not Kind.DEFINITION or name in extracted)
+
+    def is_loaded_too_early(name: str, user_index: int) -> bool:
+        # Loading the user loads this definition as well, ahead of the code between them.
         symbol = symbols.get(name)
-        if symbol is None:
+        if symbol is None or symbol.kind is not Kind.DEFINITION or symbol.index <= user_index:
             return False
-        if symbol.kind is not Kind.DEFINITION:
-            return True
-        is_early_enough = symbol.segment <= user.segment or not _runs_code_when_defined(symbol.node)
-        return name in extracted and is_early_enough
+        return is_active[symbol.index] and active_before[symbol.index] > active_before[user_index]
 
     def is_stuck(name: str) -> bool:
-        if not all(is_available(used, symbols[name]) for used in dependencies[name]):
-            return True
-        return name in _reachable(dependencies[name], dependencies)
+        reachable = _reachable(dependencies[name], dependencies)
+        return (
+            name in reachable
+            or not all(map(is_available, dependencies[name]))
+            or any(is_loaded_too_early(used, symbols[name].index) for used in reachable)
+        )
 
     while stuck := {name for name in extracted if is_stuck(name)}:
         extracted -= stuck
     return extracted
 
 
-def _reachable(start: set[str], dependencies: dict[str, set[str]]) -> set[str]:
-    """Return every name reachable from `start` by following dependencies."""
+def _reachable(start: set[str], dependencies: Dependencies) -> set[str]:
+    """Return `start` and every name reachable from it by following dependencies."""
     found: set[str] = set()
     pending = list(start)
     while pending:
@@ -228,9 +239,11 @@ def _reachable(start: set[str], dependencies: dict[str, set[str]]) -> set[str]:
     return found
 
 
-def _needed_variables(
-    extracted: set[str], symbols: dict[str, Symbol], dependencies: dict[str, set[str]]
-) -> set[ast.stmt]:
-    """Return the assignments that extracted definitions need, directly or through other variables."""
-    reachable = _reachable(extracted, dependencies)
-    return {symbol.node for name, symbol in symbols.items() if symbol.kind is Kind.VARIABLE and name in reachable}
+def _needed_variables(extracted: set[str], symbols: dict[str, Symbol], dependencies: Dependencies) -> set[ast.stmt]:
+    """Return the assignments to move: those that extracted definitions need, and what must precede them."""
+    variables = {name: symbol for name, symbol in symbols.items() if symbol.kind is Kind.VARIABLE}
+    needed = _reachable(extracted, dependencies) & variables.keys()
+    # In `NAME = data.pop("name"); REST = list(data)`, REST cannot move without NAME.
+    last_active = max((variables[name].index for name in needed if runs_code(variables[name].node)), default=-1)
+    preceding = {name for name, symbol in variables.items() if symbol.index < last_active and runs_code(symbol.node)}
+    return {variables[name].node for name in _reachable(needed | preceding, dependencies) & variables.keys()}
