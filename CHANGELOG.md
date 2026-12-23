@@ -2,6 +2,51 @@
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-23
+
+The releases up to 1.0.3 contained no code: the wheel held only `__version__.py`, and the `pyxplod`
+command failed at once. This is the first release that works when installed from PyPI.
+
+### Fixed
+
+- The wheel and sdist contain the package. A global `include` in the Hatch config had excluded all modules.
+- The `pyxplod` command reads its arguments. It called `main()` directly instead of going through Fire.
+- Exploded code runs. Previously most modules failed with `NameError`, `SyntaxError` or `ImportError`, because
+  - extracted definitions did not import the other definitions that they use,
+  - annotated variables (`X: int = 1`) were not made available,
+  - `from __future__` imports and the module docstring ended up below other code,
+  - `import *` from the common module skipped names with a leading underscore,
+  - all modules in a directory imported from the same `common.py`, whichever was written first,
+  - relative imports pointed one package too low with `--method dirs`.
+- Shared variables exist once. With `--method dirs`, each file had its own copy.
+- Generated files no longer overwrite input modules, and no longer hide variables of the package.
+- The exit code is 1 when the arguments are invalid or a file fails, and failed files no longer count as exploded.
+
+### Added
+
+- `async` functions are extracted.
+- `planner.py` decides what can move. Definitions that cannot move safely stay in the original module.
+- Files that need no change are copied byte for byte, so they keep their comments.
+- Source files with a PEP 263 encoding comment are read correctly.
+- The output directory must be outside the input directory.
+- Tests that run exploded code and compare it with the original, including pyxplod itself. Coverage is 100%.
+- Type annotations for the whole code base, checked by mypy in strict mode, and a `py.typed` marker.
+- CI and the release workflow install the built wheel and run it.
+
+### Changed
+
+- With `--method files`, the common module is named after its module: `mod_common.py` instead of `common.py`.
+- Moved code is replaced by an import in the same place, so the order of the module stays the same.
+- Messages and progress go to stderr.
+
+### Removed
+
+- `pyxplod.pyxplod`, a duplicate `processors` module, and unused dependency groups (Sphinx, benchmarks, isort, ...).
+- The unpublished MkDocs site, which described environment variables that never existed.
+- Rules and specifications of an unrelated project, code snapshots, and a duplicate set of workflows.
+
+## [1.0.0] - [1.0.3] - 2025-2026
+
 ### Added
 
 - **Common Module Support** (2025-07-25): Added automatic creation of `common.py` module to preserve shared imports, constants, and variables

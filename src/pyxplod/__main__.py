@@ -1,9 +1,7 @@
 # this_file: src/pyxplod/__main__.py
-"""Entry point for running pyxplod as a module."""
+"""Entry point for `python -m pyxplod`."""
 
-import fire
-
-from pyxplod.cli import main  # Updated import
+from pyxplod.cli import app
 
 if __name__ == "__main__":
-    fire.Fire(main)
+    app()

@@ -1,174 +1,171 @@
 # this_file: src/pyxplod/ast_utils.py
-"""AST (Abstract Syntax Tree) related utility functions for pyxplod."""
+"""Pure AST helpers: what a statement binds, what it uses, and how to build imports.
+
+Nothing here touches the file system. `planner` uses these helpers to decide what
+can move, and `processors` uses them to build the generated modules.
+"""
 
 import ast
+from collections.abc import Collection, Iterable, Iterator
+from typing import TypeAlias
 
-# For Python 3.9+, list, set, tuple are standard types for hinting.
-# No need to import List, Set, Tuple from typing unless for older versions or specific generic aliasing.
+Definition: TypeAlias = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+ImportStatement: TypeAlias = ast.Import | ast.ImportFrom
+
+STAR = "*"
 
 
-def extract_imports(tree: ast.AST) -> list[ast.stmt]:
-    """Extract all import statements from an AST.
-
-    Returns a list of Import and ImportFrom nodes at module level only.
-    """
+def extract_imports(tree: ast.Module) -> list[ImportStatement]:
+    """Return the module-level import statements in source order."""
     return [node for node in tree.body if isinstance(node, ast.Import | ast.ImportFrom)]
 
 
-def analyze_name_usage(node: ast.AST) -> set[str]:
-    """Analyze which names are used in an AST node.
+def is_future_import(node: ast.stmt) -> bool:
+    """Tell whether a statement is `from __future__ import ...`."""
+    return isinstance(node, ast.ImportFrom) and node.module == "__future__"
 
-    Returns a set of all names referenced in the node, including decorators.
+
+def find_definitions(tree: ast.Module) -> list[Definition]:
+    """Return the module-level classes and (async) functions in source order."""
+    return [node for node in tree.body if isinstance(node, Definition)]
+
+
+def _annotations(node: ast.AST) -> Iterator[ast.expr]:
+    """Yield every annotation expression inside a node."""
+    for child in ast.walk(node):
+        match child:
+            case ast.arg(annotation=ast.expr() as annotation) | ast.AnnAssign(annotation=annotation):
+                yield annotation
+            case ast.FunctionDef(returns=ast.expr() as returns) | ast.AsyncFunctionDef(returns=ast.expr() as returns):
+                yield returns
+
+
+def _quoted_annotation_names(node: ast.AST) -> set[str]:
+    """Return names used in quoted annotations such as `def f(x: "Path")`.
+
+    They are plain strings to Python, but `typing.get_type_hints` and type
+    checkers resolve them in the module's namespace.
     """
     names: set[str] = set()
-
-    class NameCollector(ast.NodeVisitor):
-        def visit_Name(self, node: ast.Name) -> None:  # noqa: N802
-            names.add(node.id)
-            self.generic_visit(node)
-
-        def visit_Attribute(self, node: ast.Attribute) -> None:  # noqa: N802
-            # For attributes like os.path, we want 'os'
-            if isinstance(node.value, ast.Name):
-                names.add(node.value.id)
-            self.generic_visit(node)
-
-    # First check for decorators on the node itself
-    if hasattr(node, "decorator_list"):
-        for decorator in node.decorator_list:  # type: ignore
-            # Handle simple decorators like @my_decorator
-            if isinstance(decorator, ast.Name):
-                names.add(decorator.id)
-            # Handle attribute decorators like @module.decorator
-            elif isinstance(decorator, ast.Attribute) and isinstance(decorator.value, ast.Name):
-                names.add(decorator.value.id)
-            # For complex decorators, visit them
-            NameCollector().visit(decorator)
-
-    # Then collect names from the rest of the node
-    NameCollector().visit(node)
+    for annotation in _annotations(node):
+        for child in ast.walk(annotation):
+            if not (isinstance(child, ast.Constant) and isinstance(child.value, str)):
+                continue
+            try:
+                parsed = ast.parse(child.value, mode="eval")
+            except (SyntaxError, ValueError):
+                continue  # e.g. Literal["not code"]
+            names.update(name.id for name in ast.walk(parsed) if isinstance(name, ast.Name))
     return names
 
 
-def filter_imports_for_names(imports: list[ast.stmt], used_names: set[str]) -> list[ast.stmt]:
-    """Filter imports to only include those that are used.
+def analyze_name_usage(node: ast.AST) -> set[str]:
+    """Return every name a node mentions, including decorators and quoted annotations.
 
-    Args:
-        imports: List of import statements
-        used_names: Set of names used in the code
-
-    Returns:
-        List of imports that are actually used
+    Local variables are included too. Over-reporting is deliberate: a surplus
+    name costs at most an unneeded import, a missed one is a NameError.
     """
-    needed_imports = []
-
-    for imp in imports:
-        if isinstance(imp, ast.Import):
-            # For 'import x, y, z', check each name
-            needed_aliases = []
-            for alias in imp.names:
-                # The name used in code is either the alias or the module name
-                name_in_code = alias.asname or alias.name
-                # For module.submodule, we check the first part
-                base_name = name_in_code.split(".")[0]
-                if base_name in used_names:
-                    needed_aliases.append(alias)
-
-            if needed_aliases:
-                # Create a new import with only needed names
-                new_import = ast.Import(names=needed_aliases)
-                ast.copy_location(new_import, imp)
-                needed_imports.append(new_import)
-
-        elif isinstance(imp, ast.ImportFrom):
-            # For 'from x import y, z', check each imported name
-            needed_aliases = []
-            for alias in imp.names:
-                name_in_code = alias.asname or alias.name
-                if name_in_code in used_names:
-                    needed_aliases.append(alias)
-
-            if needed_aliases:
-                # Create a new import with only needed names
-                new_import = ast.ImportFrom(module=imp.module, names=needed_aliases, level=imp.level)
-                ast.copy_location(new_import, imp)
-                needed_imports.append(new_import)
-
-    return needed_imports
+    names = {child.id for child in ast.walk(node) if isinstance(child, ast.Name)}
+    return names | _quoted_annotation_names(node)
 
 
-def find_definitions(tree: ast.AST) -> list[tuple[ast.stmt, str, str]]:
-    """Find all class and function definitions at module level.
+class _BindingCollector(ast.NodeVisitor):
+    """Collect the names a statement binds in the module scope.
 
-    Returns list of tuples: (node, type, name) where type is 'class' or 'function'.
+    Bodies of functions, classes, lambdas and comprehensions are separate
+    scopes, so only their names (or walrus targets) reach the module.
     """
-    definitions: list[tuple[ast.stmt, str, str]] = []
-    for node in tree.body:
-        if isinstance(node, ast.ClassDef):
-            definitions.append((node, "class", node.name))
-        elif isinstance(node, ast.FunctionDef):
-            definitions.append((node, "function", node.name))
-    return definitions
+
+    def __init__(self) -> None:
+        """Start with no bound names."""
+        self.names: set[str] = set()
+
+    def visit_Name(self, node: ast.Name) -> None:
+        """Record assignment, loop, `with` and `del` targets."""
+        if not isinstance(node.ctx, ast.Load):
+            self.names.add(node.id)
+
+    def _visit_definition(self, node: Definition) -> None:
+        self.names.add(node.name)
+
+    visit_FunctionDef = visit_AsyncFunctionDef = visit_ClassDef = _visit_definition
+
+    def visit_Lambda(self, node: ast.Lambda) -> None:
+        """Skip lambdas: they cannot bind module names."""
+
+    def _visit_comprehension(self, node: ast.expr) -> None:
+        # Loop variables stay inside, but a walrus binds in the enclosing scope.
+        for child in ast.walk(node):
+            if isinstance(child, ast.NamedExpr):
+                self.names.add(child.target.id)
+
+    visit_ListComp = visit_SetComp = visit_DictComp = visit_GeneratorExp = _visit_comprehension
+
+    def visit_alias(self, node: ast.alias) -> None:
+        """Record imported names; `import a.b` binds `a`."""
+        self.names.add(imported_name(node))
+
+    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
+        """Record `except ... as name`."""
+        if node.name:
+            self.names.add(node.name)
+        self.generic_visit(node)
+
+    def _visit_capture(self, node: ast.MatchAs | ast.MatchStar) -> None:
+        if node.name:
+            self.names.add(node.name)
+        self.generic_visit(node)
+
+    visit_MatchAs = visit_MatchStar = _visit_capture
+
+    def visit_MatchMapping(self, node: ast.MatchMapping) -> None:
+        """Record `case {**rest}`."""
+        if node.rest:
+            self.names.add(node.rest)
+        self.generic_visit(node)
 
 
-def create_import_statement(module_path: str, name: str) -> ast.ImportFrom:
-    """Create an import statement for the extracted definition."""
-    return ast.ImportFrom(
-        module=module_path,
-        names=[ast.alias(name=name, asname=None)],
-        level=0,  # Absolute import from module
-    )
+def bound_names(node: ast.stmt) -> set[str]:
+    """Return the module-level names a statement binds, rebinds or deletes."""
+    collector = _BindingCollector()
+    collector.visit(node)
+    return collector.names
 
 
-def find_module_variables(tree: ast.AST) -> list[tuple[ast.stmt, str]]:
-    """Find all module-level variable assignments.
+def imported_name(alias: ast.alias) -> str:
+    """Return the name an import alias binds (`a` for `import a.b`)."""
+    return alias.asname or alias.name.split(".")[0]
 
-    Returns list of tuples: (assignment_node, variable_name).
-    Only includes simple assignments like 'console = Console()'.
+
+def filter_imports_for_names(imports: Iterable[ImportStatement], used_names: Collection[str]) -> list[ImportStatement]:
+    """Reduce imports to the aliases that `used_names` needs.
+
+    Star imports are always kept, because what they provide is unknown.
     """
-    variables: list[tuple[ast.stmt, str]] = []
-    for node in tree.body:
-        if isinstance(node, ast.Assign):
-            # Handle simple assignments like: variable = expression
-            variables.extend((node, target.id) for target in node.targets if isinstance(target, ast.Name))
-    return variables
+    needed: list[ImportStatement] = []
+    for statement in imports:
+        aliases = [alias for alias in statement.names if alias.name == STAR or imported_name(alias) in used_names]
+        if not aliases:
+            continue
+        if isinstance(statement, ast.Import):
+            needed.append(ast.Import(names=aliases))
+        else:
+            needed.append(ast.ImportFrom(module=statement.module, names=aliases, level=statement.level))
+    return needed
 
 
-def find_module_constants(tree: ast.AST) -> list[tuple[ast.stmt, str]]:
-    """Find all module-level constants (uppercase variable assignments).
+def create_import_statement(module: str, *names: str) -> ast.ImportFrom:
+    """Build `from .module import name, ...` for a sibling module."""
+    return ast.ImportFrom(module=module, names=[ast.alias(name=name) for name in names], level=1)
 
-    Returns list of tuples: (assignment_node, constant_name).
-    Constants are identified as module-level assignments to uppercase names.
+
+def deepen_relative_imports(tree: ast.Module) -> bool:
+    """Add one level to every relative import, in place, and report any change.
+
+    The `dirs` method turns `pkg/mod.py` into `pkg/mod/__init__.py`. The code then
+    sits one package deeper, so `from .x` must become `from ..x`.
     """
-    constants: list[tuple[ast.stmt, str]] = []
-    for node in tree.body:
-        if isinstance(node, ast.Assign):
-            # Check each target in the assignment
-            for target in node.targets:
-                if isinstance(target, ast.Name) and target.id.isupper():
-                    constants.append((node, target.id))
-    return constants
-
-
-def find_all_module_level_elements(tree: ast.AST) -> dict[str, list]:
-    """Find all module-level elements that should go into common module.
-
-    Returns a dictionary with:
-    - 'imports': All import statements
-    - 'constants': Module-level uppercase assignments
-    - 'variables': Other module-level assignments
-    - 'definitions': Functions and classes
-    """
-    elements = {
-        "imports": extract_imports(tree),
-        "constants": find_module_constants(tree),
-        "variables": [],
-        "definitions": find_definitions(tree),
-    }
-
-    # Separate variables from constants
-    all_variables = find_module_variables(tree)
-    constant_names = {name for _, name in elements["constants"]}
-    elements["variables"] = [(node, name) for node, name in all_variables if name not in constant_names]
-
-    return elements
+    relative = [node for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.level]
+    for node in relative:
+        node.level += 1
+    return bool(relative)

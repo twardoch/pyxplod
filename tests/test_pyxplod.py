@@ -1,9 +1,8 @@
-#!/usr/bin/env python3
 # this_file: tests/test_pyxplod.py
-
 """Test suite for pyxplod functionality."""
 
 import ast
+from pathlib import Path
 
 from pyxplod.ast_utils import (
     create_import_statement,
@@ -22,7 +21,7 @@ from pyxplod.utils import to_snake_case
 class TestUtilityFunctions:
     """Test utility functions used in pyxplod."""
 
-    def test_to_snake_case(self):
+    def test_to_snake_case(self) -> None:
         """Test conversion of various formats to snake_case."""
         assert to_snake_case("CamelCase") == "camel_case"
         assert to_snake_case("camelCase") == "camel_case"
@@ -33,7 +32,7 @@ class TestUtilityFunctions:
         assert to_snake_case("a") == "a"
         assert to_snake_case("A") == "a"
 
-    def test_extract_imports(self):
+    def test_extract_imports(self) -> None:
         """Test extraction of import statements from AST."""
         code = """
 import os
@@ -50,7 +49,7 @@ def my_function():
         assert len(imports) == 4
         assert all(isinstance(imp, ast.Import | ast.ImportFrom) for imp in imports)
 
-    def test_find_definitions(self):
+    def test_find_definitions(self) -> None:
         """Test finding class and function definitions."""
         code = """
 import os
@@ -74,42 +73,36 @@ x = 10  # Not a definition
         definitions = find_definitions(tree)
 
         assert len(definitions) == 4
-        assert definitions[0][1] == "class"
-        assert definitions[0][2] == "MyClass"
-        assert definitions[1][1] == "function"
-        assert definitions[1][2] == "my_function"
-        assert definitions[2][1] == "class"
-        assert definitions[2][2] == "AnotherClass"
-        assert definitions[3][1] == "function"
-        assert definitions[3][2] == "another_function"
+        assert [type(node) for node in definitions] == [ast.ClassDef, ast.FunctionDef] * 2
+        assert [node.name for node in definitions] == ["MyClass", "my_function", "AnotherClass", "another_function"]
 
-    def test_generate_filename(self):
+    def test_generate_filename(self) -> None:
         """Test filename generation with deduplication."""
-        existing = set()
+        existing: set[str] = set()
 
         # First file
-        name1 = generate_filename("module", "MyClass", existing)  # "class" argument removed
+        name1 = generate_filename("module", "MyClass", existing)
         assert name1 == "module_my_class.py"
 
         # Duplicate should get a number
-        name2 = generate_filename("module", "MyClass", existing)  # "class" argument removed
+        name2 = generate_filename("module", "MyClass", existing)
         assert name2 == "module_my_class_2.py"
 
         # Another duplicate
-        name3 = generate_filename("module", "MyClass", existing)  # "class" argument removed
+        name3 = generate_filename("module", "MyClass", existing)
         assert name3 == "module_my_class_3.py"
 
         # Different name should work normally
-        name4 = generate_filename("module", "OtherClass", existing)  # "class" argument removed
+        name4 = generate_filename("module", "OtherClass", existing)
         assert name4 == "module_other_class.py"
 
-    def test_create_import_statement(self):
+    def test_create_import_statement(self) -> None:
         """Test creation of import statements."""
-        import_stmt = create_import_statement(".module_my_class", "MyClass")
+        import_stmt = create_import_statement("module_my_class", "MyClass")
 
         assert isinstance(import_stmt, ast.ImportFrom)
-        assert import_stmt.module == ".module_my_class"
-        assert import_stmt.level == 0
+        assert import_stmt.module == "module_my_class"
+        assert import_stmt.level == 1
         assert len(import_stmt.names) == 1
         assert import_stmt.names[0].name == "MyClass"
         assert import_stmt.names[0].asname is None
@@ -118,7 +111,7 @@ x = 10  # Not a definition
 class TestFileOperations:
     """Test file discovery and validation functions."""
 
-    def test_find_python_files(self, tmp_path):
+    def test_find_python_files(self, tmp_path: Path) -> None:
         """Test recursive Python file discovery."""
         # Create test directory structure
         (tmp_path / "src").mkdir()
@@ -137,7 +130,7 @@ class TestFileOperations:
         assert all("__pycache__" not in str(f) for f in files)
         assert all(".pyc" not in str(f) for f in files)
 
-    def test_validate_paths(self, tmp_path):
+    def test_validate_paths(self, tmp_path: Path) -> None:
         """Test path validation."""
         # Valid paths
         input_dir = tmp_path / "input"
@@ -163,7 +156,7 @@ class TestFileOperations:
 class TestProcessing:
     """Test the main processing functionality."""
 
-    def test_process_simple_file(self, tmp_path):
+    def test_process_simple_file(self, tmp_path: Path) -> None:
         """Test processing a simple Python file."""
         # Create input directory and file
         input_dir = tmp_path / "input"
@@ -219,7 +212,7 @@ print("Module loaded")
         assert "def test_function():" in func_content
         assert "return 42" in func_content
 
-    def test_process_file_no_definitions(self, tmp_path):
+    def test_process_file_no_definitions(self, tmp_path: Path) -> None:
         """Test processing a file with no class/function definitions."""
         input_dir = tmp_path / "input"
         input_dir.mkdir()
@@ -243,7 +236,7 @@ CONFIG = {"key": "value"}
         assert (output_dir / "constants.py").exists()
         assert (output_dir / "constants.py").read_text() == test_file.read_text()
 
-    def test_process_nested_structure(self, tmp_path):
+    def test_process_nested_structure(self, tmp_path: Path) -> None:
         """Test processing files in nested directory structure."""
         input_dir = tmp_path / "input"
         (input_dir / "src" / "utils").mkdir(parents=True)
@@ -268,7 +261,7 @@ class HelperClass:
         assert (output_dir / "src" / "utils" / "helpers_helper_function.py").exists()
         assert (output_dir / "src" / "utils" / "helpers_helper_class.py").exists()
 
-    def test_process_file_with_syntax_error(self, tmp_path):
+    def test_process_file_with_syntax_error(self, tmp_path: Path) -> None:
         """Test handling of files with syntax errors."""
         input_dir = tmp_path / "input"
         input_dir.mkdir()
@@ -295,7 +288,7 @@ def broken_function(
 class TestProcessingDirs:
     """Test the 'dirs' method processing functionality."""
 
-    def test_process_simple_file_dirs(self, tmp_path):
+    def test_process_simple_file_dirs(self, tmp_path: Path) -> None:
         """Test processing a simple Python file with dirs method."""
         # Create input directory and file
         input_dir = tmp_path / "input"
@@ -345,7 +338,7 @@ print("Module loaded")
         assert "def test_function():" in func_content
         assert "return 42" in func_content
 
-    def test_process_file_no_definitions_dirs(self, tmp_path):
+    def test_process_file_no_definitions_dirs(self, tmp_path: Path) -> None:
         """Test processing a file with no definitions using dirs method."""
         input_dir = tmp_path / "input"
         input_dir.mkdir()

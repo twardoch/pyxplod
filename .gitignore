@@ -316,3 +316,10 @@ _private
 VERSION.txt
 # SpecStory explanation file
 .specstory/.what-is-this.md
+
+# Local tool state
+.claude/settings.local.json
+.codegraph/
+.omc/
+dist/
+uv.lock
