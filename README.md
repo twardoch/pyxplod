@@ -18,7 +18,7 @@ Python 3.10 or newer is required.
 pyxplod INPUT_DIR OUTPUT_DIR [--method files|dirs] [--verbose]
 ```
 
-Neither directory may contain the other. The exit code is not 0 if the arguments are invalid or any file could not be processed. A file with a syntax error is skipped and is missing from the output.
+`OUTPUT_DIR` must be new or empty, and neither directory may contain the other. The exit code is not 0 if the arguments are invalid or any file could not be processed. A file with a syntax error is skipped and is missing from the output.
 
 Take this `shop.py`:
 
@@ -71,7 +71,7 @@ From Python, call `pyxplod.main("src", "out", method="dirs")`. It raises `System
 - uses `global`, `globals()`, `eval`, `exec`, `__name__` or `__file__`;
 - is part of a circular dependency, such as two functions that call each other;
 - needs a name that cannot move: one that is assigned more than once, or is set inside `if`, `try`, `for` or `with`. That includes imports under `if TYPE_CHECKING:`;
-- needs an import that comes after the first class, function or computed variable;
+- needs an import that comes after the first class, function or variable;
 - needs a class or decorated function further down, and importing that early would change the order in which code runs;
 - depends on something else that stays.
 
@@ -84,6 +84,7 @@ With `--method dirs`, some modules are still handled by the `files` method, beca
 - **Comments and formatting are lost** in every module that is split, because the code is regenerated from its syntax tree. Run a formatter afterwards. Modules with nothing to extract are copied unchanged.
 - **Scripts in subdirectories need `python -m`.** Imports between generated files are relative there, so run `python -m package.module` instead of `python package/module.py`. Modules at the top of `INPUT_DIR` use absolute imports, unless they belong to a package.
 - **Replacing a module's attributes from outside has less effect.** After `mock.patch("shop.taxed")`, `Item` still calls the original, which it imports from its own file.
+- **Loggers of scripts change their name.** `logging.getLogger(__name__)` gives `tool` instead of `__main__` when you run `tool.py` directly.
 - **`__module__` changes**, for example to `shop.item`. This affects pickles, `repr` and tracebacks.
 - Only `.py` files are written. Copy data files yourself.
 

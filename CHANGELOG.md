@@ -19,6 +19,7 @@ command failed at once. This is the first release that works when installed from
   - all modules in a directory imported from the same `common.py`, whichever was written first,
   - relative imports pointed one package too low with `--method dirs`.
 - Shared variables exist once. With `--method dirs`, each file had its own copy.
+- Code that parses but does not compile, such as `return` outside a function, counts as a syntax error.
 - Generated files no longer overwrite input modules, and no longer hide variables of the package.
 - The exit code is 1 when the arguments are invalid or a file fails, and failed files no longer count as exploded.
 
@@ -28,7 +29,7 @@ command failed at once. This is the first release that works when installed from
 - `planner.py` and `effects.py` decide what can move without changing the order in which code runs. Definitions that cannot move safely stay in the original module.
 - Files that need no change are copied byte for byte, so they keep their comments.
 - Source files with a PEP 263 encoding comment are read correctly.
-- The input and output directories must not contain each other, because results could overwrite sources.
+- The output directory must be new or empty, and the input and output directories must not contain each other. Otherwise results could overwrite sources, or old results could hide new ones.
 - `setup.py`, `conftest.py` and test modules are copied whole.
 - Tests that run exploded code and compare it with the original, including pyxplod itself. Coverage is 100%.
 - Type annotations for the whole code base, checked by mypy in strict mode, and a `py.typed` marker.

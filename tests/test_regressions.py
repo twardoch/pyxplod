@@ -41,6 +41,25 @@ PROGRAMS: dict[str, tuple[dict[str, str], list[str]]] = {
         },
         ["-c", "import mod; print(mod.f(), mod.NAME)"],
     ),
+    "import_between_variables": (
+        {
+            "seq.py": "X = 1\nimport other\nY = print('computed')\ndef get():\n    return X, Y\n",
+            "other.py": "print('other')\n",
+        },
+        ["-c", "import seq; print(seq.get())"],
+    ),
+    "class_named_like_a_builtin": (
+        {"mod.py": "class List: pass\nX = list('ab')\nprint(X)\n"},
+        ["-c", "import mod"],
+    ),
+    "value_that_detects_a_script": (
+        {"app.py": "DEBUG = __name__ == '__main__'\ndef run():\n    print(DEBUG)\nrun()\n"},
+        ["-m", "app"],
+    ),
+    "module_annotations": (
+        {"rec.py": "RATE: int = 2\ndef price():\n    return RATE\n"},
+        ["-c", "import rec, typing; print(typing.get_type_hints(rec), rec.price())"],
+    ),
     "import_after_computed_value": (
         {
             "a.py": "import os\nX = os.environ.setdefault('K', 'v')\nimport b\ndef f():\n    return X, b.K\n",

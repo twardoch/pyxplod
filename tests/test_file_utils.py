@@ -38,6 +38,16 @@ def test_reserve_output_names_when_nested_then_includes_modules_and_packages(tmp
     assert taken == {out: {"a.py", "pkg.py"}, out / "pkg": {"sub.py"}, out / "pkg" / "sub": {"b.py"}}
 
 
+def test_validate_paths_when_output_not_empty_then_rejected(tmp_path: Path) -> None:
+    """A stale package `mod/` would hide a new `mod.py`, and a link could overwrite a source."""
+    source, target = tmp_path / "in", tmp_path / "out"
+    source.mkdir()
+    target.mkdir()
+    assert validate_paths(source, target)
+    (target / "old.py").touch()
+    assert not validate_paths(source, target)
+
+
 def test_validate_paths_when_directories_overlap_then_rejected(tmp_path: Path) -> None:
     """With `app/app/x.py`, exploding `app` into its parent would overwrite `app/x.py`."""
     assert not validate_paths(tmp_path, tmp_path.parent)

@@ -13,6 +13,8 @@ Definition: TypeAlias = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
 ImportStatement: TypeAlias = ast.Import | ast.ImportFrom
 
 STAR = "*"
+MODULE_NAME = "__name__"
+LOGGER_FACTORIES = frozenset({"getLogger", "get_logger"})
 
 
 def extract_imports(tree: ast.Module) -> list[ImportStatement]:
@@ -67,6 +69,20 @@ def analyze_name_usage(node: ast.AST) -> set[str]:
     """
     names = {child.id for child in ast.walk(node) if isinstance(child, ast.Name)}
     return names | _quoted_annotation_names(node)
+
+
+def uses_module_name(node: ast.AST) -> bool:
+    """Tell whether code uses `__name__` for anything but naming a logger."""
+    logger_names = {
+        id(argument)
+        for child in ast.walk(node)
+        if isinstance(child, ast.Call) and ast.unparse(child.func).split(".")[-1] in LOGGER_FACTORIES
+        for argument in child.args
+    }
+    return any(
+        isinstance(child, ast.Name) and child.id == MODULE_NAME and id(child) not in logger_names
+        for child in ast.walk(node)
+    )
 
 
 class _BindingCollector(ast.NodeVisitor):

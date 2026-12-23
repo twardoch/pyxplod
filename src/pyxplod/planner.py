@@ -19,6 +19,7 @@ from itertools import accumulate
 from typing import TypeAlias
 
 from pyxplod.ast_utils import (
+    MODULE_NAME,
     STAR,
     Definition,
     ImportStatement,
@@ -26,11 +27,11 @@ from pyxplod.ast_utils import (
     bound_names,
     extract_imports,
     is_future_import,
+    uses_module_name,
 )
 from pyxplod.effects import BUILTIN_NAMES, runs_code
 
 # Names whose meaning depends on the module that the code lives in.
-MODULE_NAME = "__name__"
 MODULE_LOCATION_NAMES = frozenset({"__file__", "__loader__", "__package__", "__path__", "__spec__"})
 MODULE_SENSITIVE_NAMES = MODULE_LOCATION_NAMES | {MODULE_NAME, "__doc__", "eval", "exec", "globals"}
 
@@ -137,21 +138,20 @@ def _movable_symbols(tree: ast.Module, binders: Binders) -> tuple[dict[str, Symb
     # Shared variables run together, when the first of them is needed. After a statement
     # that runs code and stays, only constants may still join them.
     is_shared_part_closed = False
-    seen_definition = seen_active_variable = False
 
     for index, node in enumerate(tree.body):
         active = runs_code(node)
         names = bound_names(node)
         if isinstance(node, ast.Import | ast.ImportFrom):
             # A late import often breaks an import cycle, or relies on the code before it.
-            active = seen_definition or is_shared_part_closed or seen_active_variable
+            active = started
             is_shared_part_closed |= active
             if not active:
                 symbols |= {name: Symbol(Kind.IMPORT, node, index) for name in names & (stable | {STAR})}
             elif STAR in names:
                 has_safe_star_imports = False
         elif isinstance(node, Definition):
-            started = seen_definition = True
+            started = True
             is_shared_part_closed |= active
             if node.name in stable and not _depends_on_module(node):
                 symbols[node.name] = Symbol(Kind.DEFINITION, node, index)
@@ -161,7 +161,6 @@ def _movable_symbols(tree: ast.Module, binders: Binders) -> tuple[dict[str, Symb
             and _is_shareable(node, stable, binders, symbols)
         ):
             started = True
-            seen_active_variable |= active
             symbols |= {name: Symbol(Kind.VARIABLE, node, index) for name in names}
         else:
             is_shared_part_closed |= started and active
@@ -185,15 +184,15 @@ def _is_shareable(
 ) -> bool:
     """Tell whether an assignment uses and binds only names that the shared module can have.
 
-    `__name__` is allowed, because `processors` replaces it with the original
-    module name. That keeps `logging.getLogger(__name__)` working.
+    `logging.getLogger(__name__)` is allowed: `processors` replaces `__name__` with
+    the original module name.
     """
     targets = node.targets if isinstance(node, ast.Assign) else [node.target]
     if node.value is None or not all(isinstance(target, ast.Name) and target.id in stable for target in targets):
         return False
     if bound_names(node) != {target.id for target in targets if isinstance(target, ast.Name)}:
         return False  # A walrus in the value binds more names.
-    if analyze_name_usage(node) & (MODULE_SENSITIVE_NAMES - {MODULE_NAME}):
+    if analyze_name_usage(node) & (MODULE_SENSITIVE_NAMES - {MODULE_NAME}) or uses_module_name(node):
         return False
     used = _used_module_names(node, binders) - bound_names(node)
     return all(name in symbols and symbols[name].kind is not Kind.DEFINITION for name in used)

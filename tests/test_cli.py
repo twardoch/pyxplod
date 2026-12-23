@@ -67,11 +67,15 @@ def test_main_when_one_file_is_broken_then_processes_rest_and_exits_with_1(
     assert "1 files failed" in messages
 
 
-def test_main_when_output_is_blocked_then_reports_and_exits_with_1(
-    project: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_main_when_writing_fails_then_reports_and_exits_with_1(
+    project: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A directory in place of an output file is an error, not a crash."""
-    (tmp_path / "out" / "mod_f.py").mkdir(parents=True)
+    """A full disk is an error message, not a crash."""
+
+    def fail(*_: object) -> bool:
+        raise OSError
+
+    monkeypatch.setitem(cli.PROCESSORS, "files", fail)
     with pytest.raises(SystemExit):
         cli.main(str(project), str(tmp_path / "out"))
     assert "Failed to process" in capsys.readouterr().err

@@ -75,6 +75,12 @@ def test_any_method_when_tool_expects_file_then_copied(tmp_path: Path, name: str
     assert explode(tmp_path, name, {name: FUNCTION}, dirs=dirs) == {name: FUNCTION}
 
 
+def test_dirs_when_file_would_hide_a_builtin_then_numbered(tmp_path: Path) -> None:
+    """`mod/list.py` would replace `list` inside `mod/__init__.py`."""
+    output = explode(tmp_path, "mod.py", {"mod.py": "class List: pass\n"}, dirs=True)
+    assert output.keys() == {"mod/__init__.py", "mod/list_2.py"}
+
+
 def test_process_when_copied_then_permissions_are_kept(tmp_path: Path) -> None:
     """An executable script stays executable."""
     source = tmp_path / "in" / "tool.py"
@@ -95,7 +101,7 @@ def test_process_when_bytes_are_not_utf8_then_encoding_comment_is_honoured(tmp_p
 
 
 @pytest.mark.parametrize("process", [process_python_file, process_python_file_dirs])
-@pytest.mark.parametrize("content", [b"def f(:", b"x = 1\x00", None])
+@pytest.mark.parametrize("content", [b"def f(:", b"x = 1\x00", b"return 1", None])
 def test_process_when_unreadable_then_returns_false(tmp_path: Path, process: object, content: bytes | None) -> None:
     """Syntax errors, null bytes and missing files are reported, and nothing is written."""
     source = tmp_path / "in" / "mod.py"

@@ -86,6 +86,11 @@ def validate_paths(input_path: Path, output_path: Path) -> bool:
         logger.error(f"Output path exists but is not a directory: {output_path}")
         return False
 
+    # Old results could hide new ones, and links could lead back to the sources.
+    if output_path.exists() and any(output_path.iterdir()):
+        logger.error(f"Output directory is not empty: {output_path}")
+        return False
+
     # When one directory contains the other, results can overwrite sources.
     source, target = input_path.resolve(), output_path.resolve()
     if target.is_relative_to(source) or source.is_relative_to(target):

@@ -17,19 +17,21 @@ from pathlib import Path
 from loguru import logger
 
 from pyxplod.ast_utils import (
+    MODULE_NAME,
     analyze_name_usage,
     bound_names,
     create_import_statement,
     deepen_relative_imports,
     filter_imports_for_names,
+    uses_module_name,
 )
+from pyxplod.effects import BUILTIN_NAMES
 from pyxplod.file_utils import TakenNames, find_python_files, generate_filename, reserve_output_names
-from pyxplod.planner import MODULE_LOCATION_NAMES, MODULE_NAME, ModulePlan, plan_module
+from pyxplod.planner import MODULE_LOCATION_NAMES, ModulePlan, plan_module
 
 COMMON_NAME = "common"
 COMMON_DOCSTRING = "Variables shared across the exploded modules."
 PACKAGE_INIT = "__init__.py"
-LOGGER_FACTORIES = frozenset({"getLogger", "get_logger"})
 WHOLE_FILE_PATTERNS = ("conftest.py", "setup.py", "test_*.py", "*_test.py")
 
 
@@ -80,7 +82,9 @@ def _parse(input_file: Path) -> ast.Module | None:
     logger.debug(f"Processing: {input_file}")
     try:
         # Bytes, not text: ast then honours a BOM or a PEP 263 encoding comment.
-        return ast.parse(input_file.read_bytes(), filename=str(input_file))
+        tree = ast.parse(input_file.read_bytes(), filename=str(input_file))
+        compile(tree, str(input_file), "exec")  # Finds more errors, such as `return` outside a function.
+        return tree
     except (SyntaxError, ValueError) as error:
         logger.error(f"Syntax error in {input_file}: {error}")
     except OSError as error:
@@ -102,18 +106,8 @@ def _must_stay_a_file(input_file: Path, tree: ast.Module) -> bool:
     `python -m mod` cannot run a package. Only naming a logger is harmless.
     """
     is_special = input_file.stem.startswith("__") and input_file.stem.endswith("__")
-    if is_special or input_file.with_suffix("").is_dir() or MODULE_LOCATION_NAMES & analyze_name_usage(tree):
-        return True
-    logger_names = {
-        id(argument)
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and ast.unparse(node.func).split(".")[-1] in LOGGER_FACTORIES
-        for argument in node.args
-    }
-    return any(
-        isinstance(node, ast.Name) and node.id == MODULE_NAME and id(node) not in logger_names
-        for node in ast.walk(tree)
-    )
+    has_package = input_file.with_suffix("").is_dir()
+    return bool(is_special or has_package or MODULE_LOCATION_NAMES & analyze_name_usage(tree)) or uses_module_name(tree)
 
 
 def _is_top_level(input_file: Path, input_root: Path, tree: ast.Module) -> bool:
@@ -183,10 +177,11 @@ def _explode(
         return False
 
     # Importing a submodule sets it as an attribute of its package. A file `console.py`
-    # would therefore replace a variable `console` that lives in `__init__.py`.
+    # would therefore replace a variable `console` that lives in `__init__.py`, and
+    # `list.py` would hide the builtin there.
     # `helper.py` may still define `helper`, which replaces the submodule right away.
     is_package = main_path.name == PACKAGE_INIT
-    hidden_names = plan.bound if is_package else package_names
+    hidden_names = plan.bound | BUILTIN_NAMES if is_package else package_names
 
     common_module = ""
     if plan.shared:
@@ -223,11 +218,16 @@ def _remaining_body(
         if node in plan.definitions:
             name = next(iter(bound_names(node)))
             body.append(create_import_statement(modules[name], name, level=level))
-        elif node not in plan.shared:
+            continue
+        if node not in plan.shared:
             body.append(node)
-        elif not is_common_imported:
+            continue
+        if not is_common_imported:
             body.append(create_import_statement(common_module, *sorted(plan.shared_names), level=level))
             is_common_imported = True
+        if isinstance(node, ast.AnnAssign):
+            # `X: int` without a value keeps the entry in the module's `__annotations__`.
+            body.append(ast.AnnAssign(target=node.target, annotation=node.annotation, value=None, simple=node.simple))
     return body
 
 
